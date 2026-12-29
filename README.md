@@ -5,7 +5,7 @@
 
 参考实现：[peitianyu/factor_graph](https://github.com/peitianyu/factor_graph)
 
-![preview](factor_graph_optimize/visual/preview.png)
+![preview](visual/preview.png)
 
 > 左：2D 位姿图（killian.g2o）优化前后轨迹；右：3D 位姿图（torus3d_guess.g2o），
 > 灰色为初值，红色为优化结果。
@@ -21,20 +21,20 @@
 
 ### 2D 位姿图：killian.g2o
 
-<img src="factor_graph_optimize/visual/trajectory_2d.png" width="900">
+<img src="visual/trajectory_2d.png" width="900">
 
 灰色虚线是优化前，红色实线是优化后（重合处红线覆盖灰线）；
 右图是每个位姿被挪动的距离，平均 42.2 m、最大 119.7 m，说明误差沿里程计链累积、由回环边吸收。
 
 ### 3D 位姿图：torus3d_guess.g2o
 
-<img src="factor_graph_optimize/visual/trajectory_3d.png" width="900">
+<img src="visual/trajectory_3d.png" width="900">
 
 初值是一团散布的噪声（灰色），优化后收敛成干净的环面（红色）。
 
 ### 收敛曲线
 
-<img src="factor_graph_optimize/visual/error_curves.png" width="620">
+<img src="visual/error_curves.png" width="620">
 
 对数坐标下的加权残差 `0.5 * ||e||^2`，前几轮陡降，之后是高斯-牛顿典型的线性收敛尾巴。
 
@@ -43,7 +43,6 @@
 依赖：C++14、Eigen3、CMake ≥ 3.10。
 
 ```bash
-cd factor_graph_optimize
 mkdir -p build && cd build
 cmake .. && make -j
 ./g2o_slam2d            # 跑全部用例
@@ -104,7 +103,7 @@ factorize 比标量 LDLT 快 3 倍多，解完全一致（`./g2o_slam2d block` �
 ## 可视化
 
 ```bash
-cd factor_graph_optimize/build
+cd build
 ./g2o_slam2d slam2d > ../log/optimize_2d.log
 ./g2o_slam2d slam3d > ../log/optimize_3d.log
 cd ../visual && python3 trajectory_plot.py

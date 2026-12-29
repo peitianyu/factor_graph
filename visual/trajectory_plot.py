@@ -1,6 +1,6 @@
 """把优化前后的轨迹和收敛曲线画出来。
 
-用法（在 factor_graph_optimize/visual 下）:
+用法（在 visual 下）:
     python3 trajectory_plot.py
 输出:
     preview.png          README 顶部预览图（2d + 3d 前后对比）
