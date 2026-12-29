@@ -57,10 +57,24 @@ cmake .. && make -j
 | `./g2o_slam2d jacobian` | 解析雅可比 vs 数值微分（各因子每个变量） | 最大偏差 ≤ 3.4e-11 |
 | `./g2o_slam2d algorithm` | GaussNewton 与 LevenbergMarquardt 收敛到同一目标值 | 1.01128e-7 / 1.01317e-7 |
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
+| `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
 | `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
 | `./g2o_slam2d p2pose` | 2D 点 + 位姿联合优化 | 收敛 |
 | `./g2o_slam2d slam2d` | 2D 位姿图（读 g2o） | 收敛，见上表 |
 | `./g2o_slam2d slam3d` | 3D 位姿图（读 g2o） | 收敛，见上表 |
+
+## 性能
+
+单轮各阶段耗时（`./g2o_slam2d bench`，Release `-O3`，20 轮平均，不同机器会有浮动）：
+
+| 数据集 | assemble | solve | update | error | 合计 | nnz(H) | nnz(L) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| killian (2D) | 2.59 ms | 0.32 ms | 0.11 ms | 0.17 ms | **3.20 ms** | 53 379 | 11 640 |
+| torus3d (3D) | 22.85 ms | 217.42 ms | 0.94 ms | 2.74 ms | **243.95 ms** | 505 584 | 2 595 063 |
+
+- `solve` 占 90%：Eigen `SimplicialLDLT` 的数值分解；AMD 排序等符号分析只在第一轮做一次（`SparseCholeskySolver` 缓存）。
+- `assemble` 主要是雅可比计算，解析雅可比策略把 3D 的线性化从 93 ms 降到 15 ms。
+- `nnz(L) / nnz(H)` ≈ 5，是 3D 网格状位姿图的固有填充；再往上只能换更快的分解库（CHOLMOD）或减少迭代轮数。
 
 ## 可视化
 

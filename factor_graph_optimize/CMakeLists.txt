@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
 project(micro_graph_optimizer)
-set (CMAKE_CXX_STANDARD 11)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -Wall -std=c++14 -fPIC -g")
 
+# 优化级别交给 CMAKE_BUILD_TYPE 决定（默认 Release），这里只放通用编译选项。
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -fPIC")
 
 IF(NOT CMAKE_BUILD_TYPE)
   SET(CMAKE_BUILD_TYPE Release)

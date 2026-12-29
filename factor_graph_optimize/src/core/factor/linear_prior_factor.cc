@@ -35,7 +35,7 @@ Eigen::VectorXd LinearPriorFactor::Error() const
     for (int i = 0; i < NumVariables(); ++i)
     {
         const core::ErrorVector diff = VariableAt(i)->Minus(*m_reference[i]);
-        GRAPH_ASSERT(diff.size() == m_reference[i]->Dim());
+        GRAPH_ASSERT(static_cast<std::size_t>(diff.size()) == m_reference[i]->Dim());
         delta.segment(m_offsets[i], diff.size()) = diff;
     }
     return m_sqrt_info * delta + m_bias;

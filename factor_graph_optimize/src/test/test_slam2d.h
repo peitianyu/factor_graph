@@ -2,6 +2,7 @@
 #define __TEST_SLAM2D_H__
 
 #include "test_algorithm.h"
+#include "test_benchmark.h"
 #include "test_jacobian.h"
 #include "test_marginalization.h"
 #include "test_point2point.h"
@@ -40,6 +41,12 @@ public:
         {
             TestMarginalization test_marginalization;
             ok &= test_marginalization.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "bench")
+        {
+            TestBenchmark test_benchmark;
+            test_benchmark.Run();
             std::cout << "------------------------------------" << std::endl;
         }
         if (all || name == "p2p")
