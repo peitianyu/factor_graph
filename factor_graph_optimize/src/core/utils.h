@@ -1,6 +1,9 @@
 #ifndef __UTILS_H__
 #define __UTILS_H__
 
+#include <cstdio>
+#include <cstdlib>
+
 #ifdef GRAPH_ENABLE_LOG
 #define GRAPH_LOG(...) \
     printf("%s:%i: ", __func__, __LINE__); \

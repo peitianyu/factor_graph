@@ -1,9 +1,11 @@
 #ifndef __UNIVARIATE_FACTOR_H__
 #define __UNIVARIATE_FACTOR_H__
 
-#include"factor.h"
+#include"core/factor/factor.h"
+#include"core/factor/jacobian/analytic_jacobian.h"
 #include"variable_type.h"
 #include<Eigen/Core>
+#include<memory>
 
 class PriorFactor : public Factor
 {
@@ -24,12 +26,6 @@ public:
     {
         return (e1 - e2);
     }
-
-    virtual Eigen::MatrixXd Jacobian(int idx) const
-    {
-        GRAPH_ASSERT(m_num_variables > 0 && idx < m_num_variables);
-        return ComputeNumericalJacobian(m_variables[idx]);
-    }
 private:
     Eigen::Vector2d m_measurement;
 };
@@ -40,6 +36,12 @@ public:
     GPSFactor(Point2d *p, const Eigen::Vector2d &measurement) : m_measurement(measurement)
     {
         AddVariable(p);
+        // 误差对位置是线性的, 雅可比恒为单位阵, 这里演示如何注入解析微分策略。
+        SetJacobianStrategy(std::unique_ptr<JacobianStrategy>(new AnalyticJacobian(
+            [](const Factor &factor, int idx) {
+                return core::JacobianMatrix::Identity(factor.Dim(),
+                                                      factor.VariableAt(idx)->Dim());
+            })));
     }
 
     virtual int Dim()const { return 2; }
@@ -52,15 +54,6 @@ public:
     virtual Eigen::VectorXd SubtractError(const Eigen::VectorXd& e1, const Eigen::VectorXd& e2)const override
     {
         return (e1 - e2);
-    }
-
-    virtual Eigen::MatrixXd Jacobian(int idx) const
-    {
-        GRAPH_ASSERT(m_num_variables > 0 && idx < m_num_variables);
-        Eigen::MatrixXd J(3, 2);
-        J.setZero();
-        J.block(0, 0, 2, 2) = ComputeNumericalJacobian(m_variables[idx]);
-        return J;
     }
 
 private:

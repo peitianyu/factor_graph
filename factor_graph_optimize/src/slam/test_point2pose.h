@@ -7,7 +7,7 @@
 #include"univariate_factor.h"
 #include"bivariate_factor.h"
 #include"variable_type.h"
-#include"graph_optimize.h"
+#include"core/optimizer/optimizer.h"
 
 class TestPoint2PoseSlam
 {
@@ -42,10 +42,10 @@ private:
         m_graph.AddFactor(f1);
         m_graph.AddFactor(f2);
 
-        Pose2PoseFactor *f12 = new Pose2PoseFactor(x1, x2, 0.1, 0.05, 0.01, Eigen::Matrix3d::Zero());
-        Pose2PoseFactor *f23 = new Pose2PoseFactor(x2, x3, 0.2, 0.1, 0.01, Eigen::Matrix3d::Zero());
-        Pose2PoseFactor *f34 = new Pose2PoseFactor(x3, x4, 0.1, 0.15, 0.01, Eigen::Matrix3d::Zero());
-        Pose2PoseFactor *f14 = new Pose2PoseFactor(x1, x4, 0.01, 0.01, 0.01, Eigen::Matrix3d::Zero());
+        Pose2PoseFactor *f12 = new Pose2PoseFactor(x1, x2, 0.1, 0.05, 0.01, Eigen::Matrix3d::Identity());
+        Pose2PoseFactor *f23 = new Pose2PoseFactor(x2, x3, 0.2, 0.1, 0.01, Eigen::Matrix3d::Identity());
+        Pose2PoseFactor *f34 = new Pose2PoseFactor(x3, x4, 0.1, 0.15, 0.01, Eigen::Matrix3d::Identity());
+        Pose2PoseFactor *f14 = new Pose2PoseFactor(x1, x4, 0.01, 0.01, 0.01, Eigen::Matrix3d::Identity());
         m_graph.AddFactor(f12);
         m_graph.AddFactor(f23);
         m_graph.AddFactor(f34);
@@ -65,9 +65,9 @@ private:
     {
         std::cout << "Original poses:" << std::endl;
         Printposes(m_graph);
-        GraphOptimize::Option option = GraphOptimize::Option();
-        GraphOptimize graph_optimize = GraphOptimize(option);
-        graph_optimize.OptimizeGN(&m_graph);
+        core::OptimizationOption option;
+        Optimizer optimizer(option);
+        optimizer.Optimize(&m_graph);
         std::cout << "Optimized poses:" << std::endl;
         Printposes(m_graph);
     }

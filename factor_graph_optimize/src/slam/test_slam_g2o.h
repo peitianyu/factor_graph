@@ -8,8 +8,8 @@
 #include"univariate_factor.h"
 #include"bivariate_factor.h"
 #include"variable_type.h"
-#include"graph_optimize.h"
-#include"utils.h"
+#include"core/optimizer/optimizer.h"
+#include"core/utils.h"
 
 class TestSlamG2o
 {
@@ -27,10 +27,10 @@ public:
 private:
     void Optimize()
     {
-        DumpPoses("../log/optimized.txt", m_graph);
-        GraphOptimize::Option option = GraphOptimize::Option();
-        GraphOptimize graph_optimize = GraphOptimize(option);
-        graph_optimize.OptimizeGN(&m_graph);
+        DumpPoses("../log/original.txt", m_graph);
+        core::OptimizationOption option;
+        Optimizer optimizer(option);
+        optimizer.Optimize(&m_graph);
         DumpPoses("../log/optimized.txt", m_graph);
     }
 
@@ -70,8 +70,16 @@ private:
                                                                 .finished();
                 GRAPH_ASSERT(id_to_pose.count(id_a) != 0);
                 GRAPH_ASSERT(id_to_pose.count(id_b) != 0);
+                // 信息矩阵必须是正定的, 否则 sqrt_info 会变成无意义的数并污染整个优化。
+                const Eigen::LLT<Eigen::Matrix3d> info_llt(info_mtrx);
+                if (info_llt.info() != Eigen::Success)
+                {
+                    GRAPH_LOG("Edge %i-%i has a non positive definite information matrix.", id_a,
+                              id_b);
+                    return false;
+                }
                 graph->AddFactor(new Pose2PoseFactor(id_to_pose[id_a], id_to_pose[id_b], dx, dy,
-                                                    d_yaw, info_mtrx.llt().matrixL()));
+                                                    d_yaw, info_llt.matrixL()));
             }
             else
             {

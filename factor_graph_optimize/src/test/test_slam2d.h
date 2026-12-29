@@ -1,12 +1,16 @@
 #ifndef __TEST_SLAM2D_H__
 #define __TEST_SLAM2D_H__
 
+#include "test_algorithm.h"
+#include "test_jacobian.h"
+#include "test_marginalization.h"
 #include "test_point2point.h"
 #include "test_point2pose.h"
-#include "test_slam_g2o.h"
 #include "test_slam3d_g2o.h"
+#include "test_slam_g2o.h"
 
 #include <iostream>
+#include <string>
 #include <chrono>
 
 
@@ -14,21 +18,56 @@
 class Test
 {
 public:
-    int Run()
+    // name 为空时运行全部用例。
+    int Run(const std::string &name = "")
     {
-        // TestPoint2PointSlam test_point2point;
-        // test_point2point.Run();
-        // std::cout<<"------------------------------------"<<std::endl;
-        // TestPoint2PoseSlam test_point2pose;
-        // test_point2pose.Run();
-        // std::cout<<"------------------------------------"<<std::endl;
-        // TestSlamG2o test_slam_g2o;
-        // test_slam_g2o.Run();
-        // std::cout<<"------------------------------------"<<std::endl;
-        TestSlam3dG2o test_slam3d_g2o;
-        test_slam3d_g2o.Run();
+        bool all = name.empty();
+        bool ok = true;
 
-        return 0;
+        if (all || name == "jacobian")
+        {
+            TestJacobian test_jacobian;
+            ok &= test_jacobian.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "algorithm")
+        {
+            TestAlgorithm test_algorithm;
+            ok &= test_algorithm.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "marginalization")
+        {
+            TestMarginalization test_marginalization;
+            ok &= test_marginalization.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "p2p")
+        {
+            TestPoint2PointSlam test_point2point;
+            test_point2point.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "p2pose")
+        {
+            TestPoint2PoseSlam test_point2pose;
+            test_point2pose.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "slam2d")
+        {
+            TestSlamG2o test_slam_g2o;
+            test_slam_g2o.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "slam3d")
+        {
+            TestSlam3dG2o test_slam3d_g2o;
+            test_slam3d_g2o.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+
+        return ok ? 0 : 1;
     }
 };
 

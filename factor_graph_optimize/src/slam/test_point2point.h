@@ -7,7 +7,7 @@
 #include"univariate_factor.h"
 #include"bivariate_factor.h"
 #include"variable_type.h"
-#include"graph_optimize.h"
+#include"core/optimizer/optimizer.h"
 
 class TestPoint2PointSlam
 {
@@ -43,9 +43,9 @@ private:
     {
         std::cout << "Original poses:" << std::endl;
         Printposes(m_graph);
-        GraphOptimize::Option option = GraphOptimize::Option();
-        GraphOptimize graph_optimize = GraphOptimize(option);
-        graph_optimize.OptimizeGN(&m_graph);
+        core::OptimizationOption option;
+        Optimizer optimizer(option);
+        optimizer.Optimize(&m_graph);
         std::cout << "Optimized poses:" << std::endl;
         Printposes(m_graph);
     }

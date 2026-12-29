@@ -1,7 +1,7 @@
 #ifndef __VARIABLE_TYPE_H__
 #define __VARIABLE_TYPE_H__
 
-#include "variable.h"
+#include "core/variable/variable.h"
 #include <Eigen/Core>
 #include <Eigen/Geometry>
 
@@ -16,6 +16,18 @@ public:
     {
         m_position[0] += delta[0];
         m_position[1] += delta[1];
+    }
+
+    virtual Eigen::VectorXd Minus(const Variable &other) const override
+    {
+        return m_position - static_cast<const Point2d &>(other).m_position;
+    }
+
+    virtual Variable *Clone() const override
+    {
+        Point2d *copy = new Point2d(*this);
+        copy->fixed = fixed;
+        return copy;
     }
 
     virtual void Print() const override
@@ -50,6 +62,21 @@ public:
         m_yaw_rad = NormalizeAngle(m_yaw_rad + delta[2]);
     }
 
+    virtual Eigen::VectorXd Minus(const Variable &other) const override
+    {
+        const Pose2d &o = static_cast<const Pose2d &>(other);
+        Eigen::Vector3d delta;
+        delta << (m_x - o.m_x), (m_y - o.m_y), NormalizeAngle(m_yaw_rad - o.m_yaw_rad);
+        return delta;
+    }
+
+    virtual Variable *Clone() const override
+    {
+        Pose2d *copy = new Pose2d(*this);
+        copy->fixed = fixed;
+        return copy;
+    }
+
     virtual void Print() const override
     {
         std::cout << m_x << " " << m_y << " " << m_yaw_rad << std::endl;
@@ -60,7 +87,7 @@ public:
     double yaw_rad() const { return m_yaw_rad; }
 
 private:
-    double NormalizeAngle(double theta_rad)
+    double NormalizeAngle(double theta_rad) const
     {
         // Normalize the angle to the range [-pi, pi).
         constexpr double kPI = 3.14159265358979323846;
@@ -83,6 +110,18 @@ public:
         m_position[0] += delta[0];
         m_position[1] += delta[1];
         m_position[2] += delta[2];
+    }
+
+    virtual Eigen::VectorXd Minus(const Variable &other) const override
+    {
+        return m_position - static_cast<const Point3d &>(other).m_position;
+    }
+
+    virtual Variable *Clone() const override
+    {
+        Point3d *copy = new Point3d(*this);
+        copy->fixed = fixed;
+        return copy;
     }
 
     virtual void Print() const override
@@ -168,6 +207,24 @@ public:
         m_rot = pose.Rot();
     }
 
+    // Plus 是体坐标系右扰动: p' = p + R*dx, R' = R*Exp(dtheta)。
+    virtual Eigen::VectorXd Minus(const Variable &other) const override
+    {
+        const Pose3D &o = static_cast<const Pose3D &>(other);
+        Eigen::Matrix<double, 6, 1> delta;
+        delta.head<3>() = o.m_rot.ToRotationMatrix().transpose() * (m_point - o.m_point);
+        delta.tail<3>() =
+            RotVec(o.m_rot.ToQuaternion().conjugate() * m_rot.ToQuaternion()).Rot();
+        return delta;
+    }
+
+    virtual Variable *Clone() const override
+    {
+        Pose3D *copy = new Pose3D(*this);
+        copy->fixed = fixed;
+        return copy;
+    }
+
     Pose3D TransformAdd(const Pose3D &pose)
     {
         RotVec rv(pose.Rot());
@@ -176,11 +233,12 @@ public:
         return Pose3D(transition, r_v);
     }
 
+    // 相对位姿: self^-1 * pose，即 pose 在 self 坐标系下的表示。
     Pose3D TransformFrom(const Pose3D &pose)
     {
-        RotVec rv(pose.Rot());
-        Eigen::Vector3d transition = rv.ToRotationMatrix().transpose() * (m_point - pose.Point());
-        RotVec r_v(rv.ToQuaternion().conjugate() * m_rot.ToQuaternion());
+        RotVec rv(m_rot);
+        Eigen::Vector3d transition = rv.ToRotationMatrix().transpose() * (pose.Point() - m_point);
+        RotVec r_v(rv.ToQuaternion().conjugate() * pose.Rot().ToQuaternion());
         return Pose3D(transition, r_v);
     }
 

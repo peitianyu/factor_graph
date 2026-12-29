@@ -1,10 +1,14 @@
 #ifndef __BIVARIATE_FACTOR_H__
 #define __BIVARIATE_FACTOR_H__
 
-#include"factor.h"
+#include"core/factor/factor.h"
+#include"core/factor/jacobian/analytic_jacobian.h"
+#include"core/utils.h"
+#include"so3_utils.h"
 #include"variable_type.h"
 #include<Eigen/Core>
 #include <Eigen/Geometry>
+#include<memory>
 
 class Point2PointFactor : public Factor
 {
@@ -54,15 +58,6 @@ public:
         return (e1 - e2);
     }
 
-    virtual Eigen::MatrixXd Jacobian(int idx) const override
-    {
-        GRAPH_ASSERT(m_num_variables > 0 && idx < m_num_variables);
-        Eigen::MatrixXd J(3, 2);
-        J.setZero();
-        J.block(0, 0, 2, 2) = ComputeNumericalJacobian(m_variables[idx]);
-        return J;
-    }
-
 private:
     Eigen::Vector2d m_measurement;
 };
@@ -71,11 +66,14 @@ class Pose2PoseFactor : public Factor
 {
 public:
     Pose2PoseFactor(Pose2d *v_a, Pose2d *v_b, double x_ab, double y_ab,
-                 double yaw_ab_rad, const Eigen::Matrix3d &sqrt_info) : m_pos_ab(x_ab, y_ab), m_yaw_ab_rad(yaw_ab_rad), m_sqrt_info(sqrt_info)
+                 double yaw_ab_rad, const Eigen::Matrix3d &sqrt_info) : m_pos_ab(x_ab, y_ab), m_yaw_ab_rad(yaw_ab_rad)
     {
         AddVariable(v_a);
         AddVariable(v_b);
-        SetSqrtInfo(sqrt_info);
+        SetSqrtInfo(sqrt_info); // 信息矩阵由 Factor 统一持有
+        // 解析微分策略: 位姿图因子是闭式可导的, 比数值微分快一个数量级。
+        SetJacobianStrategy(std::unique_ptr<JacobianStrategy>(new AnalyticJacobian(
+            [](const Factor &factor, int idx) { return ComputeJacobian(factor, idx); })));
     }
 
     virtual int Dim() const { return 3; }
@@ -101,6 +99,29 @@ public:
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 private:
+    // 解析雅可比: 误差在切空间上的导数, 与 Pose2d::Plus 的增量语义一致。
+    static Eigen::MatrixXd ComputeJacobian(const Factor &factor, int idx)
+    {
+        const Pose2d *a = static_cast<const Pose2d *>(factor.VariableAt(0));
+        const Pose2d *b = static_cast<const Pose2d *>(factor.VariableAt(1));
+        const Eigen::Vector2d d(b->x() - a->x(), b->y() - a->y());
+        const Eigen::Matrix2d Rt = Eigen::Rotation2Dd(a->yaw_rad()).toRotationMatrix().transpose();
+
+        Eigen::Matrix3d J = Eigen::Matrix3d::Zero();
+        if (idx == 0)
+        {
+            J.block<2, 2>(0, 0) = -Rt;
+            J.block<2, 1>(0, 2) = Rt * Eigen::Vector2d(d.y(), -d.x());
+            J(2, 2) = -1.0;
+        }
+        else
+        {
+            J.block<2, 2>(0, 0) = Rt;
+            J(2, 2) = 1.0;
+        }
+        return J;
+    }
+
     double NormalizeAngle(double theta_rad) const
     {
         // Normalize the angle to the range [-pi, pi).
@@ -111,18 +132,19 @@ private:
 private:
     Eigen::Vector2d m_pos_ab;
     double m_yaw_ab_rad;
-    Eigen::Matrix3d m_sqrt_info;
 };
 
 class RotVec2RotVecFactor : public Factor
 {
 public:
     RotVec2RotVecFactor(Pose3D *v_a, Pose3D *v_b, Pose3D measurement, const Eigen::MatrixXd &sqrt_info)
-        : m_measurement(measurement), m_sqrt_info(sqrt_info)
+        : m_measurement(measurement)
     {
         AddVariable(v_a);
         AddVariable(v_b);
-        // SetSqrtInfo(sqrt_info);
+        SetSqrtInfo(sqrt_info); // 信息矩阵由 Factor 统一持有
+        SetJacobianStrategy(std::unique_ptr<JacobianStrategy>(new AnalyticJacobian(
+            [](const Factor &factor, int idx) { return ComputeJacobian(factor, idx); })));
     }
 
     virtual int Dim() const { return 6; }
@@ -135,7 +157,8 @@ public:
         Eigen::VectorXd ret = Eigen::VectorXd::Zero(6);
         
         Pose3D v_ba = v_a->TransformFrom(*v_b);
-        RotVec d_r_v(m_measurement.Rot().ToQuaternion().conjugate()*v_a->Rot().ToQuaternion());
+        // 旋转残差必须作用在相对位姿 v_ba 上, 而不是绝对位姿 v_a。
+        RotVec d_r_v(m_measurement.Rot().ToQuaternion().conjugate()*v_ba.Rot().ToQuaternion());
 
         ret.head<3>() = v_ba.Point() - m_measurement.Point();
         ret.tail<3>() = d_r_v.Rot();
@@ -154,6 +177,38 @@ public:
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;
 private:
+    // 解析雅可比: Pose3D::Plus 是体坐标系右扰动 (p += R*dx, R *= Exp(dtheta)),
+    // 因此这里求的是右扰动下的导数。
+    static Eigen::MatrixXd ComputeJacobian(const Factor &factor, int idx)
+    {
+        const Pose3D *a = static_cast<const Pose3D *>(factor.VariableAt(0));
+        const Pose3D *b = static_cast<const Pose3D *>(factor.VariableAt(1));
+        const RotVec2RotVecFactor *self = static_cast<const RotVec2RotVecFactor *>(&factor);
+
+        const Eigen::Matrix3d R_a = a->Rot().ToRotationMatrix();
+        const Eigen::Matrix3d R_b = b->Rot().ToRotationMatrix();
+        const Eigen::Vector3d t_ba = R_a.transpose() * (b->Point() - a->Point());
+        const Eigen::Matrix3d R_ba = R_a.transpose() * R_b;
+        const Eigen::Matrix3d R_meas = self->m_measurement.Rot().ToRotationMatrix();
+        // 与 Error() 保持一致: e_rot = Log(R_meas^T * R_ba)。
+        const Eigen::Vector3d e_rot =
+            RotVec(Eigen::Quaterniond(R_meas.transpose() * R_ba)).Rot();
+
+        Eigen::Matrix<double, 6, 6> J = Eigen::Matrix<double, 6, 6>::Zero();
+        if (idx == 0)
+        {
+            J.block<3, 3>(0, 0) = -Eigen::Matrix3d::Identity();
+            J.block<3, 3>(0, 3) = so3::Skew(t_ba);
+            J.block<3, 3>(3, 3) = -so3::LeftJacobianInverse(e_rot) * R_meas.transpose();
+        }
+        else
+        {
+            J.block<3, 3>(0, 0) = R_ba;
+            J.block<3, 3>(3, 3) = so3::RightJacobianInverse(e_rot);
+        }
+        return J;
+    }
+
     double NormalizeAngle(double theta_rad) const
     {
         // Normalize the angle to the range [-pi, pi).
@@ -163,7 +218,6 @@ private:
     }
 private:
     Pose3D m_measurement;
-    Eigen::MatrixXd m_sqrt_info;
 };
 
 

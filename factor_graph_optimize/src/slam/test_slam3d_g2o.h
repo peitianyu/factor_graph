@@ -8,8 +8,8 @@
 #include"univariate_factor.h"
 #include"bivariate_factor.h"
 #include"variable_type.h"
-#include"graph_optimize.h"
-#include"utils.h"
+#include"core/optimizer/optimizer.h"
+#include"core/utils.h"
 
 class TestSlam3dG2o
 {
@@ -29,9 +29,9 @@ private:
     void Optimize()
     {
         DumpPoses("../log/original3d.txt", m_graph);
-        GraphOptimize::Option option = GraphOptimize::Option();
-        GraphOptimize graph_optimize = GraphOptimize(option);
-        graph_optimize.OptimizeGN(&m_graph);
+        core::OptimizationOption option;
+        Optimizer optimizer(option);
+        optimizer.Optimize(&m_graph);
         DumpPoses("../log/optimized3d.txt", m_graph);
     }
 
@@ -54,9 +54,10 @@ private:
             if (data_type == "VERTEX_SE3:QUAT")
             {
                 int id;
-                Eigen::Vector3d point, rot;
-                ss >> id >> point(0) >> point(1) >> point(2) >> rot(0) >> rot(1) >> rot(2);
-                Pose3D *p = new Pose3D(point, rot);
+                Eigen::Vector3d point;
+                double q_x, q_y, q_z, q_w;
+                ss >> id >> point(0) >> point(1) >> point(2) >> q_x >> q_y >> q_z >> q_w;
+                Pose3D *p = new Pose3D(point, Eigen::Quaterniond(q_w, q_x, q_y, q_z));
                 graph->AddVariable(p);
                 id_to_pose[id] = p;
             }
@@ -81,7 +82,16 @@ private:
                             i16, i26, i36, i46, i56, i66;
                 GRAPH_ASSERT(id_to_pose.count(id_a) != 0);
                 GRAPH_ASSERT(id_to_pose.count(id_b) != 0);
-                graph->AddFactor(new RotVec2RotVecFactor(id_to_pose[id_a], id_to_pose[id_b], measurement, info_mtrx.llt().matrixL()));
+                // 信息矩阵必须是正定的, 否则 sqrt_info 会变成无意义的数并污染整个优化。
+                const Eigen::LLT<Eigen::Matrix<double, 6, 6>> info_llt(info_mtrx);
+                if (info_llt.info() != Eigen::Success)
+                {
+                    GRAPH_LOG("Edge %i-%i has a non positive definite information matrix.", id_a,
+                              id_b);
+                    return false;
+                }
+                graph->AddFactor(new RotVec2RotVecFactor(id_to_pose[id_a], id_to_pose[id_b],
+                                                         measurement, info_llt.matrixL()));
             }
             else
             {
