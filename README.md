@@ -60,6 +60,7 @@ cmake .. && make -j
 | `./g2o_slam2d incremental` | 结构复用 + 只重装配受影响因子后与全量装配对比 | max\|dH\| = max\|db\| = 0 |
 | `./g2o_slam2d robust` | 位姿图里塞一条离群边，对比 Huber 核与普通二次代价 | 最大位姿误差 0.426 m → 0.082 m |
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
+| `./g2o_slam2d window` | 滑动窗口（窗口 30）+ 逐帧边缘化，与全量优化对比 | 前 100 帧差 0.8 mm，全量漂移 29.6 m，图内变量数 ≤ 31 |
 | `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
 | `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
 | `./g2o_slam2d p2pose` | 2D 点 + 位姿联合优化 | 收敛 |
@@ -155,7 +156,6 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 滑动窗口 + 边缘化的完整 demo，目前边缘化只有单元测试
 - 块稀疏 LDLT（6x6 块级消元）：Eigen 自带的 AMD+LDLT 已经是可选方案里最快的，再快只能自己写
 
 ## 最后

@@ -6,6 +6,7 @@
 #include "test_imu.h"
 #include "test_incremental.h"
 #include "test_robust_kernel.h"
+#include "test_sliding_window.h"
 #include "test_jacobian.h"
 #include "test_marginalization.h"
 #include "test_point2point.h"
@@ -56,6 +57,12 @@ public:
         {
             TestRobustKernel test_robust_kernel;
             ok &= test_robust_kernel.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "window")
+        {
+            TestSlidingWindow test_sliding_window;
+            ok &= test_sliding_window.Run();
             std::cout << "------------------------------------" << std::endl;
         }
         if (all || name == "marginalization")

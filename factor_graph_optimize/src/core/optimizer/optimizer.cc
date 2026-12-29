@@ -45,6 +45,10 @@ bool Optimizer::Optimize(FactorGraph *graph)
     GRAPH_LOG("Started optimization with %i factors and %i variables, algorithm %s, solver %s.",
               graph->NumFactors(), graph->NumVariables(), m_algorithm->Name(), m_solver->Name());
 
+    // 没有因子（或者所有变量都固定）时没有可装配的内容，直接返回。
+    if (graph->NumFactors() == 0)
+        return true;
+
     // 边缘化属于可选扩展，在图进入线性化流程之前执行一次。
     if (m_marginalizer != nullptr)
         m_marginalizer->Marginalize(graph);
