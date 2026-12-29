@@ -18,6 +18,11 @@ public:
     void AssembleFactors(const std::vector<Factor *> &factors, const VariableIndex &index,
                          HessianStructure *hessian) const;
 
+    // 增量重装配：只重新线性化 factor_indices 指定的因子，
+    // 其余因子在 H、b 中的贡献保持不变。返回 false 表示结构对不上，需要全量装配。
+    bool AssembleIncremental(const FactorGraph &graph, const std::vector<int> &factor_indices,
+                             const VariableIndex &index, HessianStructure *hessian) const;
+
     // 单个因子对 H、b 的贡献。
     void LinearizeFactor(const Factor &factor, const VariableIndex &index,
                          HessianStructure *hessian) const;

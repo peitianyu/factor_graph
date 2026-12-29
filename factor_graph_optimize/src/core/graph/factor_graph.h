@@ -42,6 +42,9 @@ public:
     Variable *VariableAt(int idx) { return m_variables[idx]; }
     Factor *FactorAt(int idx) { return m_factors[idx]; }
 
+    const Variable *VariableAt(int idx) const { return m_variables[idx]; }
+    const Factor *FactorAt(int idx) const { return m_factors[idx]; }
+
     // 图结构指纹：变量/因子的增删以及变量的固定状态都会改变它，
     // 用于判断缓存下来的变量索引与稀疏结构是否还能复用。
     std::size_t StructureSignature() const;

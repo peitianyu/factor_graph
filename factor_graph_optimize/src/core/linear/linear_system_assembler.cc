@@ -24,9 +24,33 @@ void LinearSystemAssembler::AssembleFactors(const std::vector<Factor *> &factors
     hessian->Finalize(); // 从 triplet 获取 H 矩阵
 }
 
+bool LinearSystemAssembler::AssembleIncremental(const FactorGraph &graph,
+                                                const std::vector<int> &factor_indices,
+                                                const VariableIndex &index,
+                                                HessianStructure *hessian) const
+{
+    GRAPH_ASSERT(hessian != nullptr);
+
+    // 用一个临时结构算单个因子的贡献，再原地替换进 H、b。
+    HessianStructure scratch;
+    scratch.Reset(hessian->TotalDim());
+    for (int factor_index : factor_indices)
+    {
+        if (factor_index < 0 || factor_index >= graph.NumFactors())
+            return false;
+
+        scratch.ClearEntries();
+        LinearizeFactor(*graph.FactorAt(factor_index), index, &scratch);
+        if (!hessian->ReplaceFactorEntries(factor_index, scratch.Triplets(), scratch.BEntries()))
+            return false;
+    }
+    return true;
+}
+
 void LinearSystemAssembler::LinearizeFactor(const Factor &factor, const VariableIndex &index,
                                             HessianStructure *hessian) const
 {
+    hessian->BeginFactor();
     const int n_rows = factor.Dim();
     const int num_variables = factor.NumVariables();
     std::vector<int> vars_cols(num_variables, -1);
@@ -47,6 +71,7 @@ void LinearSystemAssembler::LinearizeFactor(const Factor &factor, const Variable
     if (n_cols == 0)
     {
         GRAPH_LOG("All variables connected to this factor are fixed.");
+        hessian->EndFactor();
         return;
     }
 
@@ -97,4 +122,6 @@ void LinearSystemAssembler::LinearizeFactor(const Factor &factor, const Variable
         if (!var->fixed)
             hessian->AddToBBlock(index.Ordering(var).Idx(), Jtb.segment(vars_cols[i], vars_dim[i]));
     }
+
+    hessian->EndFactor();
 }

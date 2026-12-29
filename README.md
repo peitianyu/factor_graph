@@ -57,6 +57,7 @@ cmake .. && make -j
 | `./g2o_slam2d jacobian` | 解析 / 自动微分 vs 数值微分（各因子每个变量），以及自动微分策略的端到端优化 | 最大偏差 ≤ 3.4e-11，两端误差一致 |
 | `./g2o_slam2d algorithm` | GaussNewton 与 LevenbergMarquardt 收敛到同一目标值 | 1.01128e-7 / 1.01317e-7 |
 | `./g2o_slam2d imu` | IMU 预积分：真值处残差、扰动后优化回真值 | 残差 8.9e-16，回真值误差 ≤ 6.6e-8 |
+| `./g2o_slam2d incremental` | 结构复用 + 只重装配受影响因子后与全量装配对比 | max\|dH\| = max\|db\| = 0 |
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
 | `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
 | `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
@@ -70,8 +71,8 @@ cmake .. && make -j
 
 | 数据集 | assemble | solve | update | error | 合计 | nnz(H) | nnz(L) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| killian (2D) | 2.59 ms | 0.32 ms | 0.11 ms | 0.17 ms | **3.20 ms** | 53 379 | 11 640 |
-| torus3d (3D) | 22.85 ms | 217.42 ms | 0.94 ms | 2.74 ms | **243.95 ms** | 505 584 | 2 595 063 |
+| killian (2D) | 2.55 ms | 0.33 ms | 0.12 ms | 0.18 ms | **3.19 ms** | 53 379 | 11 640 |
+| torus3d (3D) | 20.96 ms | 211.11 ms | 0.93 ms | 2.70 ms | **235.71 ms** | 505 584 | 2 595 063 |
 
 - `solve` 占 90%：Eigen `SimplicialLDLT` 的数值分解；AMD 排序等符号分析只在第一轮做一次（`SparseCholeskySolver` 缓存）。
 - `assemble` 主要是雅可比计算，解析雅可比策略把 3D 的线性化从 93 ms 降到 15 ms。
@@ -141,7 +142,6 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 增量重装配（目前每轮全量装配，只在图结构变化时重建索引与稀疏结构）
 - 3D 流形变量的自动微分（`Pose3D` 没有标量状态表示，自动微分策略会回退到数值微分）
 
 ## 最后
