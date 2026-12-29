@@ -50,6 +50,17 @@ void HessianStructure::AddBlock(int row_offset, int col_offset, const core::Matr
     }
 }
 
+void HessianStructure::AddDiagonalBlock(int offset, const core::Matrix &block)
+{
+    GRAPH_ASSERT(offset >= 0 && offset + block.rows() <= m_total_dim);
+
+    for (int j = 0; j < block.cols(); ++j)
+    {
+        for (int i = j; i < block.rows(); ++i)
+            m_triplets.emplace_back(offset + i, offset + j, block(i, j));
+    }
+}
+
 void HessianStructure::AddToBBlock(int offset, const core::ErrorVector &contribution)
 {
     GRAPH_ASSERT(offset >= 0 && offset + contribution.size() <= m_b.size());

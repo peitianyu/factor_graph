@@ -77,7 +77,19 @@ cmake .. && make -j
 
 - `solve` 占 90%：Eigen `SimplicialLDLT` 的数值分解；AMD 排序等符号分析只在第一轮做一次（`SparseCholeskySolver` 缓存）。
 - `assemble` 主要是雅可比计算，解析雅可比策略把 3D 的线性化从 93 ms 降到 15 ms。
-- `nnz(L) / nnz(H)` ≈ 5，是 3D 网格状位姿图的固有填充；再往上只能换更快的分解库（CHOLMOD）或减少迭代轮数。
+- 装配只写 H 的下三角（对角块也只写下三角），`nnz(H)` 从 505 584 降到 430 599。
+
+`./g2o_slam2d bench` 还会在同一张 H 上比较 Eigen 自带的几种分解（纯 Eigen，不依赖 SuiteSparse）：
+
+| 分解 | analyze | factorize | nnz(L) |
+| :--- | ---: | ---: | ---: |
+| **AMD + LDLT（默认）** | 47.2 ms | 251.0 ms | 2 595 063 |
+| AMD + LLT | 22.1 ms | 248.6 ms | 2 625 057 |
+| natural order + LDLT | 41.2 ms | 2672.7 ms | 14 455 371 |
+
+另外试过但更差的：`COLAMD` 排序（factorize 56 s）、块级 AMD 排序（nnz(L) 3.13M，反而更大）、
+`ConjugateGradient` + 不完全 Cholesky（200 次迭代仍未收敛，残差 8e-5）。
+所以默认就定在 AMD + LDLT；再要更快只能自写块稀疏分解或引入外部库。
 
 ## 可视化
 
@@ -143,8 +155,8 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 换更快的稀疏分解（CHOLMOD / 块稀疏 LDLT），`solve` 目前占 90% 时间
 - 滑动窗口 + 边缘化的完整 demo，目前边缘化只有单元测试
+- 块稀疏 LDLT（6x6 块级消元）：Eigen 自带的 AMD+LDLT 已经是可选方案里最快的，再快只能自己写
 
 ## 最后
 

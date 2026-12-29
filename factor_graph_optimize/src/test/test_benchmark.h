@@ -6,6 +6,8 @@
 #include <iostream>
 #include <string>
 
+#include <Eigen/Sparse>
+
 #include "core/linear/hessian_structure.h"
 #include "core/linear/linear_system_assembler.h"
 #include "core/linear/variable_index.h"
@@ -27,6 +29,7 @@ public:
 
         Bench("killian (2d)", &g2o_loader::Load2d, "../dataset/killian.g2o");
         Bench("torus3d (3d)", &g2o_loader::Load3d, "../dataset/torus3d_guess.g2o");
+        BenchSolvers();
     }
 
 private:
@@ -100,6 +103,60 @@ private:
                   << solver.FactorNonZeros() << std::endl;
         std::cout << std::left << std::setw(18) << "  (error after)" << std::right << std::setw(9)
                   << std::scientific << std::setprecision(3) << error << std::endl;
+    }
+
+private:
+    // 同一个 H 上比较几种 Eigen 自带的稀疏分解：说明为什么默认用 AMD + LDLT。
+    void BenchSolvers()
+    {
+        FactorGraph graph;
+        if (!g2o_loader::Load3d("../dataset/torus3d_guess.g2o", &graph))
+            return;
+        graph.GetVariables()[0]->fixed = true;
+        VariableIndex index;
+        index.Build(graph);
+        HessianStructure hessian;
+        hessian.Reset(index.TotalDim());
+        LinearSystemAssembler assembler;
+        assembler.Assemble(graph, index, &hessian);
+
+        const core::SparseMatrix &H = hessian.H();
+        const int dim = index.TotalDim();
+        std::cout << "\nsolver comparison on torus3d (dim=" << dim << ", nnz(H)=" << H.nonZeros()
+                  << ")" << std::endl;
+        std::cout << std::left << std::setw(26) << "solver" << std::right << std::setw(12)
+                  << "analyze" << std::setw(12) << "factorize" << std::setw(14) << "nnz(L)"
+                  << std::endl;
+
+        {
+            Eigen::SimplicialLDLT<core::SparseMatrix, Eigen::Lower, Eigen::AMDOrdering<int>> solver;
+            ReportFactorization("AMD + LDLT (default)", H, dim, solver);
+        }
+        {
+            Eigen::SimplicialLLT<core::SparseMatrix, Eigen::Lower, Eigen::AMDOrdering<int>> solver;
+            ReportFactorization("AMD + LLT", H, dim, solver);
+        }
+        {
+            Eigen::SimplicialLDLT<core::SparseMatrix, Eigen::Lower, Eigen::NaturalOrdering<int>>
+                solver;
+            ReportFactorization("natural order + LDLT", H, dim, solver);
+        }
+    }
+
+    // 测一次 analyzePattern / factorize 的耗时。
+    template <typename Solver>
+    static void ReportFactorization(const char *name, const core::SparseMatrix &H, int dim,
+                                    Solver &solver)
+    {
+        const auto t0 = Clock::now();
+        solver.analyzePattern(H);
+        const auto t1 = Clock::now();
+        solver.factorize(H);
+        const auto t2 = Clock::now();
+        std::cout << std::left << std::setw(26) << name << std::right << std::fixed
+                  << std::setprecision(1) << std::setw(10) << Ms(t0, t1) << " ms" << std::setw(10)
+                  << Ms(t1, t2) << " ms" << std::setw(14)
+                  << solver.matrixL().nestedExpression().nonZeros() + dim << std::endl;
     }
 
 private:

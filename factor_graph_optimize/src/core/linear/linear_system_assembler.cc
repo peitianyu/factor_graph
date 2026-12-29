@@ -108,8 +108,11 @@ void LinearSystemAssembler::LinearizeFactor(const Factor &factor, const Variable
 
             const int H_row = index.Ordering(var_j).Idx();
             const int JtJ_row = vars_cols[j];
-            hessian->AddBlock(H_row, H_col,
-                              JtJ.block(JtJ_row, JtJ_col, vars_dim[j], vars_dim[i]));
+            const core::Matrix block = JtJ.block(JtJ_row, JtJ_col, vars_dim[j], vars_dim[i]);
+            if (i == j)
+                hessian->AddDiagonalBlock(H_col, block); // 对角块只写下三角
+            else
+                hessian->AddBlock(H_row, H_col, block);
         }
     }
 

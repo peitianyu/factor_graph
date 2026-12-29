@@ -36,6 +36,9 @@ public:
     // 按块追加：把 block 写到 (row_offset, col_offset) 开始的区域。
     void AddBlock(int row_offset, int col_offset, const core::Matrix &block);
 
+    // 追加对角块：只写下三角（求解器只读下三角，上三角是冗余存储）。
+    void AddDiagonalBlock(int offset, const core::Matrix &block);
+
     // 向 b 的某一块累加 -contribution。
     void AddToBBlock(int offset, const core::ErrorVector &contribution);
 
