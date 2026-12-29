@@ -3,6 +3,7 @@
 
 #include "test_algorithm.h"
 #include "test_benchmark.h"
+#include "test_block_solver.h"
 #include "test_imu.h"
 #include "test_incremental.h"
 #include "test_robust_kernel.h"
@@ -69,6 +70,12 @@ public:
         {
             TestMarginalization test_marginalization;
             ok &= test_marginalization.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "block")
+        {
+            TestBlockSolver test_block_solver;
+            ok &= test_block_solver.Run();
             std::cout << "------------------------------------" << std::endl;
         }
         if (all || name == "bench")

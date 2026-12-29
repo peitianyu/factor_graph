@@ -123,6 +123,13 @@ void Optimizer::PrepareIndexAndHessian(const FactorGraph &graph)
 
     m_index.Build(graph);
     m_hessian.Reset(m_index.TotalDim());
+
+    // 把变量的块结构告诉求解器（块稀疏求解器会用到，其它求解器忽略）。
+    std::vector<int> block_sizes;
+    block_sizes.reserve(m_index.Variables().size());
+    for (const Variable *var : m_index.Variables())
+        block_sizes.push_back(static_cast<int>(var->Dim()));
+    m_solver->SetBlockSizes(block_sizes);
     m_structure_signature = signature;
     m_has_index = true;
     GRAPH_LOG("Rebuilt variable index: %i free variables, total dim %i.", m_index.NumVariables(),

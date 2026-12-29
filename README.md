@@ -14,17 +14,17 @@
 
 | 数据集 | 规模 | 初始误差 | 收敛误差 | 迭代 | 耗时 |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| killian.g2o (2D) | 1941 位姿 / 3995 边 | 1.54e8 | 2.43e4 | 1492 | 6.3 s |
-| torus3d_guess.g2o (3D) | 5000 位姿 / 9048 边 | 9.78e5 | 1.21e4 | 297 | 90 s |
+| killian.g2o (2D) | 1941 位姿 / 3995 边 | 1.54e8 | 5.17e3 | 4 | 0.05 s |
+| torus3d_guess.g2o (3D) | 5000 位姿 / 9048 边 | 9.78e5 | 1.21e4 | 5 | 1.9 s |
 
-2D 残差均值：位置 8.48 m → 0.066 m，角度 0.098 rad → 0.0036 rad。
+2D 残差均值：位置 8.48 m → 0.016 m，角度 0.098 rad → 0.0025 rad。
 
 ### 2D 位姿图：killian.g2o
 
 <img src="factor_graph_optimize/visual/trajectory_2d.png" width="900">
 
 灰色虚线是优化前，红色实线是优化后（重合处红线覆盖灰线）；
-右图是每个位姿被挪动的距离，最大 60.66 m，说明误差沿里程计链累积、由回环边吸收。
+右图是每个位姿被挪动的距离，平均 42.2 m、最大 119.7 m，说明误差沿里程计链累积、由回环边吸收。
 
 ### 3D 位姿图：torus3d_guess.g2o
 
@@ -60,8 +60,9 @@ cmake .. && make -j
 | `./g2o_slam2d incremental` | 结构复用 + 只重装配受影响因子后与全量装配对比 | max\|dH\| = max\|db\| = 0 |
 | `./g2o_slam2d robust` | 位姿图里塞一条离群边，对比 Huber 核与普通二次代价 | 最大位姿误差 0.426 m → 0.082 m |
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
-| `./g2o_slam2d window` | 滑动窗口（窗口 30）+ 逐帧边缘化，与全量优化对比 | 前 100 帧差 0.8 mm，全量漂移 29.6 m，图内变量数 ≤ 31 |
+| `./g2o_slam2d window` | 滑动窗口（窗口 30）+ 逐帧边缘化，与全量优化对比 | 前 100 帧差 2e-10 m，全量漂移 21.5 m，图内变量数 ≤ 31 |
 | `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
+| `./g2o_slam2d block` | 块稀疏 Cholesky vs Eigen SimplicialLDLT（解与耗时） | 差 ≤ 1.9e-11，factorize 快 2.8 倍 |
 | `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
 | `./g2o_slam2d p2pose` | 2D 点 + 位姿联合优化 | 收敛 |
 | `./g2o_slam2d slam2d` | 2D 位姿图（读 g2o） | 收敛，见上表 |
@@ -73,24 +74,32 @@ cmake .. && make -j
 
 | 数据集 | assemble | solve | update | error | 合计 | nnz(H) | nnz(L) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| killian (2D) | 2.55 ms | 0.33 ms | 0.12 ms | 0.18 ms | **3.19 ms** | 53 379 | 11 640 |
-| torus3d (3D) | 20.96 ms | 211.11 ms | 0.93 ms | 2.70 ms | **235.71 ms** | 505 584 | 2 595 063 |
+| killian (2D) | 3.63 ms | 1.03 ms | 0.12 ms | 0.19 ms | **4.97 ms** | 47 559 | 77 376 |
+| torus3d (3D) | 23.12 ms | 430.24 ms | 0.91 ms | 3.08 ms | **457.35 ms** | 430 599 | 3 129 591 |
 
 - `solve` 占 90%：Eigen `SimplicialLDLT` 的数值分解；AMD 排序等符号分析只在第一轮做一次（`SparseCholeskySolver` 缓存）。
 - `assemble` 主要是雅可比计算，解析雅可比策略把 3D 的线性化从 93 ms 降到 15 ms。
-- 装配只写 H 的下三角（对角块也只写下三角），`nnz(H)` 从 505 584 降到 430 599。
+- 装配只写 H 的下三角（对角块也只写下三角）。
 
-`./g2o_slam2d bench` 还会在同一张 H 上比较 Eigen 自带的几种分解（纯 Eigen，不依赖 SuiteSparse）：
+`./g2o_slam2d bench` 还会在同一张 H 上比较几种分解（纯 Eigen，不依赖 SuiteSparse）：
 
 | 分解 | analyze | factorize | nnz(L) |
 | :--- | ---: | ---: | ---: |
-| **AMD + LDLT（默认）** | 47.2 ms | 251.0 ms | 2 595 063 |
-| AMD + LLT | 22.1 ms | 248.6 ms | 2 625 057 |
-| natural order + LDLT | 41.2 ms | 2672.7 ms | 14 455 371 |
+| **AMD + LDLT（默认）** | 49.3 ms | 550.1 ms | 3 129 591 |
+| AMD + LLT | 28.0 ms | 775.3 ms | 3 159 585 |
+| natural order + LDLT | 78.8 ms | 14566.6 ms | 26 766 939 |
+| block Cholesky | 271.0 ms | **196.4 ms** | 3 054 570 |
 
-另外试过但更差的：`COLAMD` 排序（factorize 56 s）、块级 AMD 排序（nnz(L) 3.13M，反而更大）、
+`BlockSparseCholeskySolver` 是按变量块（3/6/9 维）消元的 left-looking 块 Cholesky，
+factorize 比标量 LDLT 快 2.8 倍，解完全一致（`./g2o_slam2d block` 校验 |dx - dx_ref| ≤ 1.9e-11）。
+目前是可选求解器（`Optimizer::SetSolver`），块大小不统一时自动回退到 `SparseCholeskySolver`。
+
+另外试过但更差的：`COLAMD` 排序（factorize 56 s）、
 `ConjugateGradient` + 不完全 Cholesky（200 次迭代仍未收敛，残差 8e-5）。
-所以默认就定在 AMD + LDLT；再要更快只能自写块稀疏分解或引入外部库。
+
+踩过的坑：Eigen 的 `AMDOrdering` 内部会算 `A + A^T`，
+把**对称**的块邻接矩阵传进去会让它退化成恒等置换（填充从 3M 涨到 26M）；
+必须只给下三角，而且对角块要显式放进去，否则度算不对。
 
 ## 可视化
 
@@ -150,13 +159,14 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 | 6 | 因子 `Dim()==2` 却返回 3x2 雅可比 | 断言开启时直接 abort |
 | 7 | `killian.g2o` 信息矩阵分量顺序非标准 | 按 g2o 标准顺序读出来特征值 −61.8，`llt()` 静默给出垃圾 `sqrt_info` |
 | 8 | 2D 用例优化前后都写进 `optimized.txt` | `original.txt` 从未更新 |
+| 9 | 装配时块被写到 H 的上三角，而 `SimplicialLDLT<Lower>` 只读下三角 | killian 的 3995 条边全是 `a > b`，35919 个非对角元素全被丢弃，H 退化成对角矩阵（1492 轮迭代、误差 24263）；修复后 4 轮、误差 5172。torus3d 也有 72 条边受影响 |
 
 性能上：解析雅可比策略把单轮线性化从 93 ms 降到 15 ms，
 求解器缓存符号分析后每轮只做数值分解，整体单轮 300 ms → 200 ms。
 
 ## TODO
 
-- 块稀疏 LDLT（6x6 块级消元）：Eigen 自带的 AMD+LDLT 已经是可选方案里最快的，再快只能自己写
+- 把块 Cholesky 设为默认求解器（目前要 `Optimizer::SetSolver` 手动指定）
 
 ## 最后
 

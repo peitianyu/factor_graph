@@ -12,6 +12,7 @@
 #include "core/linear/linear_system_assembler.h"
 #include "core/linear/variable_index.h"
 #include "core/optimizer/state_updater.h"
+#include "core/solver/block_sparse_cholesky_solver.h"
 #include "core/solver/sparse_cholesky_solver.h"
 #include "g2o_loader.h"
 
@@ -141,6 +142,23 @@ private:
                 solver;
             ReportFactorization("natural order + LDLT", H, dim, solver);
         }
+
+        // 块稀疏 Cholesky（自己实现，按变量块消元）
+        BlockSparseCholeskySolver block_solver;
+        std::vector<int> block_sizes;
+        for (const Variable *var : index.Variables())
+            block_sizes.push_back(static_cast<int>(var->Dim()));
+        block_solver.SetBlockSizes(block_sizes);
+        core::ErrorVector dx;
+        const auto t0 = Clock::now();
+        block_solver.Solve(H, hessian.b(), &dx); // 第一次含符号分析
+        const auto t1 = Clock::now();
+        block_solver.Solve(H, hessian.b(), &dx); // 第二次只有数值分解
+        const auto t2 = Clock::now();
+        std::cout << std::left << std::setw(26) << "block Cholesky" << std::right << std::fixed
+                  << std::setprecision(1) << std::setw(10) << Ms(t0, t1) << " ms" << std::setw(10)
+                  << Ms(t1, t2) << " ms" << std::setw(14) << block_solver.FactorNonZeros()
+                  << std::endl;
     }
 
     // 测一次 analyzePattern / factorize 的耗时。
