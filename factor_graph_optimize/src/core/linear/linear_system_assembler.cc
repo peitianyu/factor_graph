@@ -110,9 +110,19 @@ void LinearSystemAssembler::LinearizeFactor(const Factor &factor, const Variable
             const int JtJ_row = vars_cols[j];
             const core::Matrix block = JtJ.block(JtJ_row, JtJ_col, vars_dim[j], vars_dim[i]);
             if (i == j)
+            {
                 hessian->AddDiagonalBlock(H_col, block); // 对角块只写下三角
-            else
+            }
+            else if (H_row > H_col)
+            {
                 hessian->AddBlock(H_row, H_col, block);
+            }
+            else
+            {
+                // 因子的变量顺序和索引顺序不一致时，块会落到上三角；
+                // 求解器只读下三角，这里转置后写到下三角。
+                hessian->AddBlock(H_col, H_row, block.transpose());
+            }
         }
     }
 
