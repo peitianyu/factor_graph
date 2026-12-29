@@ -1,6 +1,7 @@
 #include "core/factor/factor.h"
 
 #include "core/factor/jacobian/jacobian_strategy.h"
+#include "core/factor/robust_kernel.h"
 #include "core/factor/jacobian/numerical_jacobian.h"
 #include "core/utils.h"
 
@@ -39,6 +40,23 @@ bool Factor::HasSqrtInfo() const
     return m_sqrt_info_set;
 }
 
+void Factor::SetRobustKernel(std::unique_ptr<RobustKernel> kernel)
+{
+    GRAPH_ASSERT(kernel != nullptr);
+    m_robust_kernel = std::move(kernel);
+}
+
+double Factor::RobustWeight() const
+{
+    if (m_robust_kernel == nullptr)
+        return 1.0;
+    // 权重按"只乘过 sqrt_info"的残差算，避免重复加权。
+    Eigen::VectorXd error = Error();
+    if (m_sqrt_info_set)
+        error = m_sqrt_info * error;
+    return m_robust_kernel->Weight(error.squaredNorm());
+}
+
 Eigen::VectorXd Factor::WeightedError() const
 {
     Eigen::VectorXd error = Error();
@@ -48,6 +66,10 @@ Eigen::VectorXd Factor::WeightedError() const
         GRAPH_ASSERT(m_sqrt_info.cols() == error.size());
         error = m_sqrt_info * error;
     }
+
+    const double weight = RobustWeight();
+    if (weight != 1.0)
+        error *= std::sqrt(weight);
 
     return error;
 }
@@ -61,6 +83,10 @@ Eigen::MatrixXd Factor::WeightedJacobian(int idx) const
         GRAPH_ASSERT(m_sqrt_info.cols() == jacobian.rows());
         jacobian = m_sqrt_info * jacobian;
     }
+
+    const double weight = RobustWeight();
+    if (weight != 1.0)
+        jacobian *= std::sqrt(weight);
 
     return jacobian;
 }

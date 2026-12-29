@@ -5,6 +5,7 @@
 #include "test_benchmark.h"
 #include "test_imu.h"
 #include "test_incremental.h"
+#include "test_robust_kernel.h"
 #include "test_jacobian.h"
 #include "test_marginalization.h"
 #include "test_point2point.h"
@@ -49,6 +50,12 @@ public:
         {
             TestIncremental test_incremental;
             ok &= test_incremental.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "robust")
+        {
+            TestRobustKernel test_robust_kernel;
+            ok &= test_robust_kernel.Run();
             std::cout << "------------------------------------" << std::endl;
         }
         if (all || name == "marginalization")

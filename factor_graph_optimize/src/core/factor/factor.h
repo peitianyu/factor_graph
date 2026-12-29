@@ -8,6 +8,7 @@
 #include "core/variable/variable.h"
 
 class JacobianStrategy;
+class RobustKernel;
 
 // 因子模型：只表达“误差模型 + 变量依赖 + 信息矩阵/鲁棒核”。
 // 雅可比如何计算由 JacobianStrategy 决定，因子不关心优化算法。
@@ -37,6 +38,13 @@ public:
     // --- 信息矩阵 / 鲁棒核 ---
     void SetSqrtInfo(const Eigen::MatrixXd &sqrt_info);
     bool HasSqrtInfo() const;
+
+    // 鲁棒核：不设置时等价于普通二次代价。
+    void SetRobustKernel(std::unique_ptr<RobustKernel> kernel);
+    bool HasRobustKernel() const { return m_robust_kernel != nullptr; }
+
+    // 加权残差 / 加权雅可比 = sqrt(w) * sqrt_info * (误差 / 雅可比)，
+    // 其中 w 是鲁棒核在当前残差处的权重。
     Eigen::VectorXd WeightedError() const;
     Eigen::MatrixXd WeightedJacobian(int idx) const;
 
@@ -52,7 +60,12 @@ protected:
     std::vector<Variable *> m_variables;
 
 private:
+    // 鲁棒核在当前残差处的权重（没有设置核时为 1）。
+    double RobustWeight() const;
+
+private:
     std::unique_ptr<JacobianStrategy> m_jacobian_strategy;
+    std::unique_ptr<RobustKernel> m_robust_kernel;
     Eigen::MatrixXd m_sqrt_info;
     bool m_sqrt_info_set = false;
 };
