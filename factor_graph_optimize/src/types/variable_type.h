@@ -154,6 +154,61 @@ private:
   Eigen::Vector3d m_position;
 };
 
+// 速度 + IMU 零偏：v(3), bg(3), ba(3)，共 9 维。
+class VelocityBias : public Variable
+{
+public:
+    VelocityBias(const Eigen::Vector3d &v, const Eigen::Vector3d &gyro_bias,
+                 const Eigen::Vector3d &acc_bias)
+        : m_v(v), m_bg(gyro_bias), m_ba(acc_bias)
+    {
+    }
+
+    virtual size_t Dim() const override { return 9; }
+
+    virtual void Plus(const Eigen::VectorXd &delta) override
+    {
+        m_v += delta.segment<3>(0);
+        m_bg += delta.segment<3>(3);
+        m_ba += delta.segment<3>(6);
+    }
+
+    virtual Eigen::VectorXd Minus(const Variable &other) const override
+    {
+        const VelocityBias &o = static_cast<const VelocityBias &>(other);
+        Eigen::Matrix<double, 9, 1> delta;
+        delta << (m_v - o.m_v), (m_bg - o.m_bg), (m_ba - o.m_ba);
+        return delta;
+    }
+
+    virtual Variable *Clone() const override
+    {
+        VelocityBias *copy = new VelocityBias(*this);
+        copy->fixed = fixed;
+        return copy;
+    }
+
+    virtual bool StateValues(Eigen::VectorXd *values) const override
+    {
+        values->resize(9);
+        (*values) << m_v, m_bg, m_ba;
+        return true;
+    }
+
+    virtual void Print() const override
+    {
+        std::cout << "v " << m_v.transpose() << " bg " << m_bg.transpose() << " ba "
+                  << m_ba.transpose() << std::endl;
+    }
+
+    const Eigen::Vector3d &Velocity() const { return m_v; }
+    const Eigen::Vector3d &GyroBias() const { return m_bg; }
+    const Eigen::Vector3d &AccBias() const { return m_ba; }
+
+private:
+    Eigen::Vector3d m_v, m_bg, m_ba;
+};
+
 class RotVec
 {
 public:

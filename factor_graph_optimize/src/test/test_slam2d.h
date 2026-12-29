@@ -3,6 +3,7 @@
 
 #include "test_algorithm.h"
 #include "test_benchmark.h"
+#include "test_imu.h"
 #include "test_jacobian.h"
 #include "test_marginalization.h"
 #include "test_point2point.h"
@@ -35,6 +36,12 @@ public:
         {
             TestAlgorithm test_algorithm;
             ok &= test_algorithm.Run();
+            std::cout << "------------------------------------" << std::endl;
+        }
+        if (all || name == "imu")
+        {
+            TestImu test_imu;
+            ok &= test_imu.Run();
             std::cout << "------------------------------------" << std::endl;
         }
         if (all || name == "marginalization")
