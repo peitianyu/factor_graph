@@ -8,6 +8,7 @@
 #include "core/optimizer/gauss_newton_algorithm.h"
 #include "core/optimizer/optimization_algorithm.h"
 #include "core/optimizer/state_updater.h"
+#include "core/solver/block_sparse_cholesky_solver.h"
 #include "core/solver/linear_solver.h"
 #include "core/solver/sparse_cholesky_solver.h"
 #include "core/utils.h"
@@ -15,7 +16,7 @@
 Optimizer::Optimizer(const core::OptimizationOption &option)
     : m_option(option),
       m_algorithm(new GaussNewtonAlgorithm()),
-      m_solver(new SparseCholeskySolver())
+      m_solver(new BlockSparseCholeskySolver())
 {
 }
 

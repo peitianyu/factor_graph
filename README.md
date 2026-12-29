@@ -15,7 +15,7 @@
 | 数据集 | 规模 | 初始误差 | 收敛误差 | 迭代 | 耗时 |
 | :--- | :--- | ---: | ---: | ---: | ---: |
 | killian.g2o (2D) | 1941 位姿 / 3995 边 | 1.54e8 | 5.17e3 | 4 | 0.05 s |
-| torus3d_guess.g2o (3D) | 5000 位姿 / 9048 边 | 9.78e5 | 1.21e4 | 5 | 1.9 s |
+| torus3d_guess.g2o (3D) | 5000 位姿 / 9048 边 | 9.78e5 | 1.21e4 | 5 | 0.8 s |
 
 2D 残差均值：位置 8.48 m → 0.016 m，角度 0.098 rad → 0.0025 rad。
 
@@ -62,7 +62,7 @@ cmake .. && make -j
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
 | `./g2o_slam2d window` | 滑动窗口（窗口 30）+ 逐帧边缘化，与全量优化对比 | 前 100 帧差 2e-10 m，全量漂移 21.5 m，图内变量数 ≤ 31 |
 | `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
-| `./g2o_slam2d block` | 块稀疏 Cholesky vs Eigen SimplicialLDLT（解与耗时） | 差 ≤ 1.9e-11，factorize 快 2.8 倍 |
+| `./g2o_slam2d block` | 块稀疏 Cholesky vs Eigen SimplicialLDLT（解与耗时） | 差 ≤ 1.9e-11，factorize 快 3 倍 |
 | `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
 | `./g2o_slam2d p2pose` | 2D 点 + 位姿联合优化 | 收敛 |
 | `./g2o_slam2d slam2d` | 2D 位姿图（读 g2o） | 收敛，见上表 |
@@ -74,10 +74,10 @@ cmake .. && make -j
 
 | 数据集 | assemble | solve | update | error | 合计 | nnz(H) | nnz(L) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| killian (2D) | 3.63 ms | 1.03 ms | 0.12 ms | 0.19 ms | **4.97 ms** | 47 559 | 77 376 |
-| torus3d (3D) | 23.12 ms | 430.24 ms | 0.91 ms | 3.08 ms | **457.35 ms** | 430 599 | 3 129 591 |
+| killian (2D) | 2.39 ms | 0.84 ms | 0.11 ms | 0.18 ms | **3.52 ms** | 47 559 | 71 610 |
+| torus3d (3D) | 16.54 ms | 101.14 ms | 0.80 ms | 2.23 ms | **120.72 ms** | 430 599 | 3 054 570 |
 
-- `solve` 占 90%：Eigen `SimplicialLDLT` 的数值分解；AMD 排序等符号分析只在第一轮做一次（`SparseCholeskySolver` 缓存）。
+- `solve` 占 85%：默认求解器 `BlockSparseCholeskySolver` 的数值分解；符号分析只在第一轮做一次。
 - `assemble` 主要是雅可比计算，解析雅可比策略把 3D 的线性化从 93 ms 降到 15 ms。
 - 装配只写 H 的下三角（对角块也只写下三角）。
 
@@ -85,14 +85,14 @@ cmake .. && make -j
 
 | 分解 | analyze | factorize | nnz(L) |
 | :--- | ---: | ---: | ---: |
-| **AMD + LDLT（默认）** | 49.3 ms | 550.1 ms | 3 129 591 |
-| AMD + LLT | 28.0 ms | 775.3 ms | 3 159 585 |
-| natural order + LDLT | 78.8 ms | 14566.6 ms | 26 766 939 |
-| block Cholesky | 271.0 ms | **196.4 ms** | 3 054 570 |
+| AMD + LDLT（Eigen） | 28.4 ms | 484.7 ms | 3 129 591 |
+| AMD + LLT | 26.4 ms | 494.9 ms | 3 159 585 |
+| natural order + LDLT | 75.0 ms | 12240.2 ms | 26 766 939 |
+| **block Cholesky（默认）** | 249.0 ms | **147.7 ms** | 3 054 570 |
 
 `BlockSparseCholeskySolver` 是按变量块（3/6/9 维）消元的 left-looking 块 Cholesky，
-factorize 比标量 LDLT 快 2.8 倍，解完全一致（`./g2o_slam2d block` 校验 |dx - dx_ref| ≤ 1.9e-11）。
-目前是可选求解器（`Optimizer::SetSolver`），块大小不统一时自动回退到 `SparseCholeskySolver`。
+factorize 比标量 LDLT 快 3 倍多，解完全一致（`./g2o_slam2d block` 校验 |dx - dx_ref| ≤ 1.9e-11）。
+它是 `Optimizer` 的默认求解器，块大小不统一时自动回退到 `SparseCholeskySolver`。
 
 另外试过但更差的：`COLAMD` 排序（factorize 56 s）、
 `ConjugateGradient` + 不完全 Cholesky（200 次迭代仍未收敛，残差 8e-5）。
@@ -129,7 +129,7 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 | `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分（对偶数，支持 3d 流形） |
 | `core/graph` | 因子图领域模型（增删变量与因子、结构指纹） |
 | `core/linear` | `VariableIndex` + `HessianStructure` + `LinearSystemAssembler` |
-| `core/solver` | 线性求解器抽象（稀疏 / 稠密 Cholesky，符号分析缓存） |
+| `core/solver` | 线性求解器抽象（块稀疏 / 稀疏 / 稠密 Cholesky，符号分析缓存） |
 | `core/optimizer` | `Optimizer` 编排 + 算法策略（GN / LM）+ 收敛判断 + 状态更新 |
 | `core/marginalization` | Schur 补边缘化 + 线性先验因子 |
 
@@ -166,7 +166,8 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 把块 Cholesky 设为默认求解器（目前要 `Optimizer::SetSolver` 手动指定）
+- 块 Cholesky 的符号分析还可以更快（现在是 O(Σ|col|²) 的简单消元，可以换成 elimination tree）
+- 块大小只支持 3/6/9 且要求统一，混合维度的图会回退到标量求解器
 
 ## 最后
 

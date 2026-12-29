@@ -58,7 +58,11 @@ private:
         hessian.Reset(index.TotalDim());
         LinearSystemAssembler assembler;
         StateUpdater updater;
-        SparseCholeskySolver solver;
+        BlockSparseCholeskySolver solver; // 默认求解器
+        std::vector<int> block_sizes;
+        for (const Variable *var : index.Variables())
+            block_sizes.push_back(static_cast<int>(var->Dim()));
+        solver.SetBlockSizes(block_sizes);
 
         // 先跑几轮让稀疏结构稳定，再计时。
         double error = 0.0;
@@ -131,7 +135,7 @@ private:
 
         {
             Eigen::SimplicialLDLT<core::SparseMatrix, Eigen::Lower, Eigen::AMDOrdering<int>> solver;
-            ReportFactorization("AMD + LDLT (default)", H, dim, solver);
+            ReportFactorization("AMD + LDLT (Eigen)", H, dim, solver);
         }
         {
             Eigen::SimplicialLLT<core::SparseMatrix, Eigen::Lower, Eigen::AMDOrdering<int>> solver;
@@ -155,7 +159,7 @@ private:
         const auto t1 = Clock::now();
         block_solver.Solve(H, hessian.b(), &dx); // 第二次只有数值分解
         const auto t2 = Clock::now();
-        std::cout << std::left << std::setw(26) << "block Cholesky" << std::right << std::fixed
+        std::cout << std::left << std::setw(26) << "block Cholesky (default)" << std::right << std::fixed
                   << std::setprecision(1) << std::setw(10) << Ms(t0, t1) << " ms" << std::setw(10)
                   << Ms(t1, t2) << " ms" << std::setw(14) << block_solver.FactorNonZeros()
                   << std::endl;
