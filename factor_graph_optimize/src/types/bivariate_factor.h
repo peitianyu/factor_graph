@@ -2,6 +2,7 @@
 #define __BIVARIATE_FACTOR_H__
 
 #include"core/factor/factor.h"
+#include"core/factor/autodiff_factor.h"
 #include"core/factor/jacobian/analytic_jacobian.h"
 #include"core/utils.h"
 #include"so3_utils.h"
@@ -10,7 +11,7 @@
 #include <Eigen/Geometry>
 #include<memory>
 
-class Point2PointFactor : public Factor
+class Point2PointFactor : public Factor, public AutoDiffFactor
 {
 public:
     Point2PointFactor(Point2d *p_a, Point2d *p_b, const Eigen::Vector2d &measurement) : m_measurement(measurement)
@@ -32,11 +33,20 @@ public:
         return (e1 - e2);
     }
 
+    bool JetError(const std::vector<core::JetVector> &states,
+                  core::JetVector *error) const override
+    {
+        error->resize(2);
+        (*error)[0] = states[1][0] - states[0][0] - m_measurement.x();
+        (*error)[1] = states[1][1] - states[0][1] - m_measurement.y();
+        return true;
+    }
+
 private:
     Eigen::Vector2d m_measurement;
 };
 
-class Point2PoseFactor : public Factor
+class Point2PoseFactor : public Factor, public AutoDiffFactor
 {
 public:
     Point2PoseFactor(Point2d *p_a, Pose2d *p_b, const Eigen::Vector2d &measurement) : m_measurement(measurement)
@@ -58,11 +68,20 @@ public:
         return (e1 - e2);
     }
 
+    bool JetError(const std::vector<core::JetVector> &states,
+                  core::JetVector *error) const override
+    {
+        error->resize(2);
+        (*error)[0] = states[1][0] - states[0][0] - m_measurement.x();
+        (*error)[1] = states[1][1] - states[0][1] - m_measurement.y();
+        return true;
+    }
+
 private:
     Eigen::Vector2d m_measurement;
 };
 
-class Pose2PoseFactor : public Factor
+class Pose2PoseFactor : public Factor, public AutoDiffFactor
 {
 public:
     Pose2PoseFactor(Pose2d *v_a, Pose2d *v_b, double x_ab, double y_ab,
@@ -95,6 +114,31 @@ public:
         Eigen::Vector3d diff;
         diff << (e1(0) - e2(0)), (e1(1) - e2(1)), NormalizeAngle(e1(2) - e2(2));
         return diff;
+    }
+
+    // 自动微分：与 Error() 同一个残差，只是把 double 换成对偶数。
+    // 角度的 wrap 在求导点附近不可导，这里省略（雅可比在局部仍然正确）。
+    bool JetError(const std::vector<core::JetVector> &states,
+                  core::JetVector *error) const override
+    {
+        using std::cos;
+        using std::sin;
+        const core::Jet &xa = states[0][0];
+        const core::Jet &ya = states[0][1];
+        const core::Jet &tha = states[0][2];
+        const core::Jet &xb = states[1][0];
+        const core::Jet &yb = states[1][1];
+        const core::Jet &thb = states[1][2];
+        const core::Jet dx = xb - xa;
+        const core::Jet dy = yb - ya;
+        const core::Jet c = cos(tha);
+        const core::Jet s = sin(tha);
+
+        error->resize(3);
+        (*error)[0] = c * dx + s * dy - m_pos_ab.x();
+        (*error)[1] = -s * dx + c * dy - m_pos_ab.y();
+        (*error)[2] = thb - tha - m_yaw_ab_rad;
+        return true;
     }
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;

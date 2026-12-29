@@ -30,6 +30,13 @@ public:
         return copy;
     }
 
+    virtual bool StateValues(Eigen::VectorXd *values) const override
+    {
+        values->resize(2);
+        (*values) << m_position[0], m_position[1];
+        return true;
+    }
+
     virtual void Print() const override
     {
         std::cout << m_position.transpose() << std::endl;
@@ -77,6 +84,13 @@ public:
         return copy;
     }
 
+    virtual bool StateValues(Eigen::VectorXd *values) const override
+    {
+        values->resize(3);
+        (*values) << m_x, m_y, m_yaw_rad;
+        return true;
+    }
+
     virtual void Print() const override
     {
         std::cout << m_x << " " << m_y << " " << m_yaw_rad << std::endl;
@@ -122,6 +136,13 @@ public:
         Point3d *copy = new Point3d(*this);
         copy->fixed = fixed;
         return copy;
+    }
+
+    virtual bool StateValues(Eigen::VectorXd *values) const override
+    {
+        values->resize(3);
+        (*values) << m_position[0], m_position[1], m_position[2];
+        return true;
     }
 
     virtual void Print() const override

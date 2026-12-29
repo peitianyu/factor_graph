@@ -54,7 +54,7 @@ cmake .. && make -j
 
 | 命令 | 检查什么 | 结果 |
 | :--- | :--- | :--- |
-| `./g2o_slam2d jacobian` | 解析雅可比 vs 数值微分（各因子每个变量） | 最大偏差 ≤ 3.4e-11 |
+| `./g2o_slam2d jacobian` | 解析 / 自动微分 vs 数值微分（各因子每个变量），以及自动微分策略的端到端优化 | 最大偏差 ≤ 3.4e-11，两端误差一致 |
 | `./g2o_slam2d algorithm` | GaussNewton 与 LevenbergMarquardt 收敛到同一目标值 | 1.01128e-7 / 1.01317e-7 |
 | `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
 | `./g2o_slam2d bench` | 单轮各阶段耗时剖析 | 见「性能」 |
@@ -101,7 +101,7 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 | `core/types` | 公共类型、维度与索引、配置项 |
 | `core/variable` | 变量抽象与更新语义（`Plus` / `Minus` / `Clone`） |
 | `core/factor` | 残差模型、变量依赖、信息矩阵 / 鲁棒核 |
-| `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分预留 |
+| `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分（对偶数） |
 | `core/graph` | 因子图领域模型（增删变量与因子、结构指纹） |
 | `core/linear` | `VariableIndex` + `HessianStructure` + `LinearSystemAssembler` |
 | `core/solver` | 线性求解器抽象（稀疏 / 稠密 Cholesky，符号分析缓存） |
@@ -140,9 +140,9 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 自动微分策略（需要把变量与残差模板化，目前回退到数值微分）
 - IMU 预积分因子
 - 增量重装配（目前每轮全量装配，只在图结构变化时重建索引与稀疏结构）
+- 3D 流形变量的自动微分（`Pose3D` 没有标量状态表示，自动微分策略会回退到数值微分）
 
 ## 最后
 

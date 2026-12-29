@@ -4,9 +4,9 @@
 #include "core/factor/jacobian/jacobian_strategy.h"
 #include "core/factor/jacobian/numerical_jacobian.h"
 
-// 自动微分策略：预留接口。
-// 后续接入对偶数/模板化标量时，只需替换 Compute 的实现，
-// 在此之前回退到数值微分，保证因子图仍然可优化。
+// 自动微分策略：把变量状态 Jet 化后调用因子的 JetError，
+// 直接从对偶数的导数分量里读出雅可比，没有截断误差，也不需要手推导数。
+// 因子没实现 AutoDiffFactor，或者变量是流形变量（没有标量状态）时回退数值微分。
 class AutoDiffJacobian : public JacobianStrategy
 {
 public:
