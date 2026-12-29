@@ -18,25 +18,22 @@ core::JacobianMatrix AutoDiffJacobian::Compute(const Factor &factor, int idx) co
     const int num_variables = factor.NumVariables();
     const int dim = static_cast<int>(factor.VariableAt(idx)->Dim());
 
-    // 把每个变量的状态 Jet 化：只有第 idx 个变量带导数（单位基），其余导数为 0。
-    std::vector<core::JetVector> states(num_variables);
+    // 每个变量给一个切空间增量 delta：值为 0，只有被求导的那个变量带单位基导数。
+    std::vector<core::JetState> states(num_variables);
     for (int i = 0; i < num_variables; ++i)
     {
         Variable *var = factor.VariableAt(i);
-        Eigen::VectorXd values;
-        if (!var->StateValues(&values))
-            return m_fallback.Compute(factor, idx); // 流形变量没有标量状态，回退
-
-        const int state_dim = static_cast<int>(var->Dim());
-        GRAPH_ASSERT(values.size() == state_dim);
-        states[i].resize(state_dim);
-        for (int k = 0; k < state_dim; ++k)
+        const int var_dim = static_cast<int>(var->Dim());
+        std::vector<core::Jet> delta(var_dim);
+        for (int k = 0; k < var_dim; ++k)
         {
-            states[i][k].value() = values[k];
-            states[i][k].derivatives() = Eigen::VectorXd::Zero(dim);
+            delta[k].value() = 0.0;
+            delta[k].derivatives() = Eigen::VectorXd::Zero(dim);
             if (i == idx)
-                states[i][k].derivatives()[k] = 1.0;
+                delta[k].derivatives()[k] = 1.0;
         }
+        if (!var->JetStateValues(delta, &states[i]))
+            return m_fallback.Compute(factor, idx); // 变量不支持自动微分
     }
 
     core::JetVector error;

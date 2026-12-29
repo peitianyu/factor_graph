@@ -32,6 +32,7 @@ public:
         ok &= Check("RotVec2RotVecFactor", MakeRotVec2RotVec());
         ok &= Check("GPSFactor", MakeGPS());
         ok &= CheckAutoDiffOptimization();
+        ok &= CheckAutoDiffOptimization3d();
         std::cout << (ok ? "Jacobian check PASSED" : "Jacobian check FAILED") << std::endl;
         return ok;
     }
@@ -147,6 +148,76 @@ private:
                     std::unique_ptr<JacobianStrategy>(new AutoDiffJacobian()));
             graph.AddFactor(factor);
         }
+
+        const core::OptimizationOption option;
+        Optimizer optimizer(option);
+        if (!optimizer.Optimize(&graph))
+            return false;
+
+        *final_error = 0.0;
+        for (Factor *factor : graph.GetFactors())
+            *final_error += 0.5 * factor->WeightedError().squaredNorm();
+        return true;
+    }
+
+    // 端到端 3d：流形变量（Pose3D）上的自动微分与解析策略应得到同一个解。
+    bool CheckAutoDiffOptimization3d()
+    {
+        double analytic_error = 0.0;
+        double autodiff_error = 0.0;
+        if (!OptimizeCircle3d(false, &analytic_error) ||
+            !OptimizeCircle3d(true, &autodiff_error))
+            return false;
+
+        const bool ok = std::abs(analytic_error - autodiff_error) <
+                        kOptimizationTolerance * (1.0 + analytic_error);
+        std::cout << "AutoDiff 3d end-to-end: analytic error = " << analytic_error
+                  << ", autodiff error = " << autodiff_error << " ("
+                  << (ok ? "PASSED" : "FAILED") << ")" << std::endl;
+        return ok;
+    }
+
+    static bool OptimizeCircle3d(bool use_autodiff, double *final_error)
+    {
+        const int n = 6;
+        std::vector<Pose3D *> truth;
+        std::vector<Pose3D *> poses;
+        for (int i = 0; i < n; ++i)
+        {
+            const double theta = 2.0 * M_PI * i / n;
+            const Eigen::Vector3d point(4.0 * std::cos(theta), 4.0 * std::sin(theta), 0.5 * i);
+            const Eigen::Matrix3d rotation = so3::Exp(Eigen::Vector3d(0.0, 0.0, theta));
+            truth.push_back(new Pose3D(point, RotVec(Eigen::Quaterniond(rotation))));
+            poses.push_back(new Pose3D(point + Eigen::Vector3d(0.08 * std::sin(2.0 * i),
+                                                               0.08 * std::cos(3.0 * i), 0.05),
+                                       RotVec(Eigen::Quaterniond(rotation *
+                                                                 so3::Exp(Eigen::Vector3d(0.02, -0.03, 0.02))))));
+        }
+
+        FactorGraph graph;
+        for (Pose3D *pose : poses)
+            graph.AddVariable(pose);
+        poses[0]->fixed = true;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const int j = (i + 1) % n;
+            const Eigen::Matrix3d R_i = truth[i]->Rot().ToRotationMatrix();
+            const Eigen::Matrix3d R_j = truth[j]->Rot().ToRotationMatrix();
+            const Eigen::Vector3d t_ij = R_i.transpose() * (truth[j]->Point() - truth[i]->Point());
+            const Eigen::Matrix3d R_ij = R_i.transpose() * R_j;
+            const Pose3D measurement(t_ij, RotVec(Eigen::Quaterniond(R_ij)));
+
+            RotVec2RotVecFactor *factor =
+                new RotVec2RotVecFactor(poses[i], poses[j], measurement,
+                                        Eigen::MatrixXd::Identity(6, 6));
+            if (use_autodiff)
+                factor->SetJacobianStrategy(
+                    std::unique_ptr<JacobianStrategy>(new AutoDiffJacobian()));
+            graph.AddFactor(factor);
+        }
+        for (Pose3D *pose : truth)
+            delete pose; // 只用来生成测量
 
         const core::OptimizationOption option;
         Optimizer optimizer(option);

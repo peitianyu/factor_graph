@@ -294,6 +294,40 @@ public:
         return delta;
     }
 
+    // 自动微分：按 Plus 的语义把状态写成对偶数 (p + R*δp, R*Exp(δθ))。
+    virtual bool JetStateValues(const std::vector<core::Jet> &delta,
+                                core::JetState *state) const override
+    {
+        if (delta.size() != 6)
+            return false;
+        const Eigen::Matrix3d R = m_rot.ToRotationMatrix();
+
+        state->is_pose = true;
+        for (int i = 0; i < 3; ++i)
+        {
+            core::Jet value = m_point(i);
+            for (int j = 0; j < 3; ++j)
+                value += R(i, j) * delta[j];
+            state->point(i) = value;
+        }
+
+        Eigen::Matrix<core::Jet, 3, 1> dtheta;
+        for (int i = 0; i < 3; ++i)
+            dtheta(i) = delta[3 + i];
+        const Eigen::Matrix<core::Jet, 3, 3> dR = so3::ExpT(dtheta);
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                core::Jet value = 0.0;
+                for (int k = 0; k < 3; ++k)
+                    value += R(i, k) * dR(k, j);
+                state->rotation(i, j) = value;
+            }
+        }
+        return true;
+    }
+
     virtual Variable *Clone() const override
     {
         Pose3D *copy = new Pose3D(*this);

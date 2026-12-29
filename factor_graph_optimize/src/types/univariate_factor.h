@@ -29,12 +29,12 @@ public:
     }
 
     // 自动微分：残差是线性的，对偶数版本只是把减法换成对偶数减法。
-    bool JetError(const std::vector<core::JetVector>& states,
+    bool JetError(const std::vector<core::JetState>& states,
                   core::JetVector* error) const override
     {
         error->resize(2);
-        (*error)[0] = states[0][0] - m_measurement.x();
-        (*error)[1] = states[0][1] - m_measurement.y();
+        (*error)[0] = states[0].values[0] - m_measurement.x();
+        (*error)[1] = states[0].values[1] - m_measurement.y();
         return true;
     }
 private:
@@ -67,12 +67,12 @@ public:
         return (e1 - e2);
     }
 
-    bool JetError(const std::vector<core::JetVector>& states,
+    bool JetError(const std::vector<core::JetState>& states,
                   core::JetVector* error) const override
     {
         error->resize(2);
-        (*error)[0] = states[0][0] - m_measurement.x();
-        (*error)[1] = states[0][1] - m_measurement.y();
+        (*error)[0] = states[0].values[0] - m_measurement.x();
+        (*error)[1] = states[0].values[1] - m_measurement.y();
         return true;
     }
 

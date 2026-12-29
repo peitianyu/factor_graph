@@ -33,12 +33,12 @@ public:
         return (e1 - e2);
     }
 
-    bool JetError(const std::vector<core::JetVector> &states,
+    bool JetError(const std::vector<core::JetState> &states,
                   core::JetVector *error) const override
     {
         error->resize(2);
-        (*error)[0] = states[1][0] - states[0][0] - m_measurement.x();
-        (*error)[1] = states[1][1] - states[0][1] - m_measurement.y();
+        (*error)[0] = states[1].values[0] - states[0].values[0] - m_measurement.x();
+        (*error)[1] = states[1].values[1] - states[0].values[1] - m_measurement.y();
         return true;
     }
 
@@ -68,12 +68,12 @@ public:
         return (e1 - e2);
     }
 
-    bool JetError(const std::vector<core::JetVector> &states,
+    bool JetError(const std::vector<core::JetState> &states,
                   core::JetVector *error) const override
     {
         error->resize(2);
-        (*error)[0] = states[1][0] - states[0][0] - m_measurement.x();
-        (*error)[1] = states[1][1] - states[0][1] - m_measurement.y();
+        (*error)[0] = states[1].values[0] - states[0].values[0] - m_measurement.x();
+        (*error)[1] = states[1].values[1] - states[0].values[1] - m_measurement.y();
         return true;
     }
 
@@ -118,17 +118,17 @@ public:
 
     // 自动微分：与 Error() 同一个残差，只是把 double 换成对偶数。
     // 角度的 wrap 在求导点附近不可导，这里省略（雅可比在局部仍然正确）。
-    bool JetError(const std::vector<core::JetVector> &states,
+    bool JetError(const std::vector<core::JetState> &states,
                   core::JetVector *error) const override
     {
         using std::cos;
         using std::sin;
-        const core::Jet &xa = states[0][0];
-        const core::Jet &ya = states[0][1];
-        const core::Jet &tha = states[0][2];
-        const core::Jet &xb = states[1][0];
-        const core::Jet &yb = states[1][1];
-        const core::Jet &thb = states[1][2];
+        const core::Jet &xa = states[0].values[0];
+        const core::Jet &ya = states[0].values[1];
+        const core::Jet &tha = states[0].values[2];
+        const core::Jet &xb = states[1].values[0];
+        const core::Jet &yb = states[1].values[1];
+        const core::Jet &thb = states[1].values[2];
         const core::Jet dx = xb - xa;
         const core::Jet dy = yb - ya;
         const core::Jet c = cos(tha);
@@ -178,7 +178,7 @@ private:
     double m_yaw_ab_rad;
 };
 
-class RotVec2RotVecFactor : public Factor
+class RotVec2RotVecFactor : public Factor, public AutoDiffFactor
 {
 public:
     RotVec2RotVecFactor(Pose3D *v_a, Pose3D *v_b, Pose3D measurement, const Eigen::MatrixXd &sqrt_info)
@@ -217,6 +217,64 @@ public:
         diff << (e1(0) - e2(0)), (e1(1) - e2(1)), (e1(2) - e2(2)),
             NormalizeAngle(e1(3) - e2(3)), NormalizeAngle(e1(4) - e2(4)), NormalizeAngle(e1(5) - e2(5));
         return diff;
+    }
+
+    // 自动微分：与 Error() 同一个残差，位姿状态用对偶数表示。
+    bool JetError(const std::vector<core::JetState> &states,
+                  core::JetVector *error) const override
+    {
+        if (states.size() != 2 || !states[0].is_pose || !states[1].is_pose)
+            return false;
+        const core::JetState &a = states[0];
+        const core::JetState &b = states[1];
+        const Eigen::Matrix3d R_meas = m_measurement.Rot().ToRotationMatrix();
+
+        // t_ba = R_a^T (p_b - p_a)
+        Eigen::Matrix<core::Jet, 3, 1> dp;
+        for (int i = 0; i < 3; ++i)
+            dp(i) = b.point(i) - a.point(i);
+        Eigen::Matrix<core::Jet, 3, 1> t_ba;
+        for (int i = 0; i < 3; ++i)
+        {
+            core::Jet value = 0.0;
+            for (int k = 0; k < 3; ++k)
+                value += a.rotation(k, i) * dp(k);
+            t_ba(i) = value;
+        }
+
+        // R_ba = R_a^T R_b
+        Eigen::Matrix<core::Jet, 3, 3> R_ba;
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                core::Jet value = 0.0;
+                for (int k = 0; k < 3; ++k)
+                    value += a.rotation(k, i) * b.rotation(k, j);
+                R_ba(i, j) = value;
+            }
+        }
+
+        // e_rot = Log(R_meas^T * R_ba)
+        Eigen::Matrix<core::Jet, 3, 3> delta;
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                core::Jet value = 0.0;
+                for (int k = 0; k < 3; ++k)
+                    value += R_meas(k, i) * R_ba(k, j);
+                delta(i, j) = value;
+            }
+        }
+        const Eigen::Matrix<core::Jet, 3, 1> e_rot = so3::LogT(delta);
+
+        error->resize(6);
+        for (int i = 0; i < 3; ++i)
+            (*error)(i) = t_ba(i) - m_measurement.Point()(i);
+        for (int i = 0; i < 3; ++i)
+            (*error)(3 + i) = e_rot(i);
+        return true;
     }
 
     EIGEN_MAKE_ALIGNED_OPERATOR_NEW;

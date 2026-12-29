@@ -54,7 +54,7 @@ cmake .. && make -j
 
 | 命令 | 检查什么 | 结果 |
 | :--- | :--- | :--- |
-| `./g2o_slam2d jacobian` | 解析 / 自动微分 vs 数值微分（各因子每个变量），以及自动微分策略的端到端优化 | 最大偏差 ≤ 3.4e-11，两端误差一致 |
+| `./g2o_slam2d jacobian` | 解析 / 自动微分 vs 数值微分（各因子每个变量），2d 与 3d 自动微分端到端优化 | 最大偏差 ≤ 3.4e-11，两端误差一致 |
 | `./g2o_slam2d algorithm` | GaussNewton 与 LevenbergMarquardt 收敛到同一目标值 | 1.01128e-7 / 1.01317e-7 |
 | `./g2o_slam2d imu` | IMU 预积分：真值处残差、扰动后优化回真值 | 残差 8.9e-16，回真值误差 ≤ 6.6e-8 |
 | `./g2o_slam2d incremental` | 结构复用 + 只重装配受影响因子后与全量装配对比 | max\|dH\| = max\|db\| = 0 |
@@ -101,9 +101,9 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 | 模块 | 职责 |
 | :--- | :--- |
 | `core/types` | 公共类型、维度与索引、配置项 |
-| `core/variable` | 变量抽象与更新语义（`Plus` / `Minus` / `Clone`） |
+| `core/variable` | 变量抽象与更新语义（`Plus` / `Minus` / `Clone` / Jet 状态） |
 | `core/factor` | 残差模型、变量依赖、信息矩阵 / 鲁棒核 |
-| `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分（对偶数） |
+| `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分（对偶数，支持 3d 流形） |
 | `core/graph` | 因子图领域模型（增删变量与因子、结构指纹） |
 | `core/linear` | `VariableIndex` + `HessianStructure` + `LinearSystemAssembler` |
 | `core/solver` | 线性求解器抽象（稀疏 / 稠密 Cholesky，符号分析缓存） |
@@ -142,7 +142,9 @@ types   -> variable / factor -> graph -> linear -> solver -> optimizer
 
 ## TODO
 
-- 3D 流形变量的自动微分（`Pose3D` 没有标量状态表示，自动微分策略会回退到数值微分）
+- 鲁棒核（Huber / Cauchy），现在只有 `sqrt_info` 加权
+- 换更快的稀疏分解（CHOLMOD / 块稀疏 LDLT），`solve` 目前占 90% 时间
+- 滑动窗口 + 边缘化的完整 demo，目前边缘化只有单元测试
 
 ## 最后
 
