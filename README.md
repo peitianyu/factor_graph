@@ -1,65 +1,136 @@
-# 写一个简单的因子图库
+# factor_graph
 
-[peitianyu/factor_graph (github.com)](https://github.com/peitianyu/factor_graph)
+一个从零实现的 C++ 因子图优化库，参考 mini_sam 的思路：core 分层解耦，
+雅可比计算、优化算法、线性求解器都是可替换策略，新增一种变量或因子只需要写残差。
 
-# 简介
+参考实现：[peitianyu/factor_graph](https://github.com/peitianyu/factor_graph)
 
-```
-此程序主要学习了mini_sam思路,讲真mini_sam库真心清晰,明了,干净.
-设计目的:
-	实现一种开放的,便于拓展的因子图库,core函数用模板实现,为实现不同的因子图,可自行设计variable与factor,本案例提供了4种方案
-程序包含
-Core:	主函数在graph_optimize进行优化,然后通过sparsity_pattern保存稀疏矩阵缓存,variable与factor构造虚函数
-types: 	构造二维空间下的variable与factor
-slam:	简单的写了几个在二维下做的因子图
-test: 	测试主函数
-```
+![preview](factor_graph_optimize/visual/preview.png)
 
-# 架构
+> 左：2D 位姿图（killian.g2o）优化前后轨迹；右：3D 位姿图（torus3d_guess.g2o），
+> 灰色为初值，红色为优化结果。
 
-```
-variable: 			相当于图优化里边的顶点
-factor: 			通过variable构造成一元边或者二元边, 并且将求解Jacobian也放在此类中(用的是数值求解雅各比)
-factor_graph: 		将构造好的variable与factor添加入因子图,由于之后的优化
-graph_optimize: 	优化构造好的因子图,这里由于稀疏化技巧所以分出一个sparsity_pattern稀疏缓存器模块
-sparsity_pattern: 	包含两个部分一个是variable搜索引导一个是H与b稀疏矩阵缓存
-```
+## 效果
 
-# 测试
+| 数据集 | 规模 | 初始误差 | 收敛误差 | 迭代 | 耗时 |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| killian.g2o (2D) | 1941 位姿 / 3995 边 | 1.54e8 | 2.43e4 | 1492 | 6.3 s |
+| torus3d_guess.g2o (3D) | 5000 位姿 / 9048 边 | 9.78e5 | 1.21e4 | 297 | 90 s |
 
-```
-主要测试了:
-1. 纯2d_point的优化
-2. 2d环境下point与pose的优化(比如, 反光板与里程计)
-3. 纯2d_pose的优化,(主要展示了读取g2o文件,并优化的效果)
-4. 纯3d_pose的优化,(主要展示了读取g2o文件,并优化的效果)
-```
+2D 残差均值：位置 8.48 m → 0.066 m，角度 0.098 rad → 0.0036 rad。
 
-# BUG
+### 2D 位姿图：killian.g2o
 
-```
-1. 加入sqr_info后发现优化速度明显变慢,没找的什么原因
-```
+<img src="factor_graph_optimize/visual/trajectory_2d.png" width="900">
 
-# TODO
+灰色虚线是优化前，红色实线是优化后（重合处红线覆盖灰线）；
+右图是每个位姿被挪动的距离，最大 60.66 m，说明误差沿里程计链累积、由回环边吸收。
 
-```
-1. 边缘化操作
-2. 如果H并不是稀疏矩阵,通过近似最小度排序变为稀疏矩阵
-3. 加入imu预积分因子
-```
+### 3D 位姿图：torus3d_guess.g2o
 
-# Build
+<img src="factor_graph_optimize/visual/trajectory_3d.png" width="900">
 
-```
-cd factor_graph_optimize && mkdir build
-cd  build && cmake ..
-make -j
-./g2o_slam2d
+初值是一团散布的噪声（灰色），优化后收敛成干净的环面（红色）。
+
+### 收敛曲线
+
+<img src="factor_graph_optimize/visual/error_curves.png" width="620">
+
+对数坐标下的加权残差 `0.5 * ||e||^2`，前几轮陡降，之后是高斯-牛顿典型的线性收敛尾巴。
+
+## 快速开始
+
+依赖：C++14、Eigen3、CMake ≥ 3.10。
+
+```bash
+cd factor_graph_optimize
+mkdir -p build && cd build
+cmake .. && make -j
+./g2o_slam2d            # 跑全部用例
+./g2o_slam2d slam3d     # 只跑 3D 位姿图
 ```
 
-# 最后
+## 测试
+
+| 命令 | 检查什么 | 结果 |
+| :--- | :--- | :--- |
+| `./g2o_slam2d jacobian` | 解析雅可比 vs 数值微分（各因子每个变量） | 最大偏差 ≤ 3.4e-11 |
+| `./g2o_slam2d algorithm` | GaussNewton 与 LevenbergMarquardt 收敛到同一目标值 | 1.01128e-7 / 1.01317e-7 |
+| `./g2o_slam2d marginalization` | Schur 补边缘化后重新优化，保留位姿的解不变 | 最大位移 1.25e-9 m |
+| `./g2o_slam2d p2p` | 纯 2D 点优化 | 收敛 |
+| `./g2o_slam2d p2pose` | 2D 点 + 位姿联合优化 | 收敛 |
+| `./g2o_slam2d slam2d` | 2D 位姿图（读 g2o） | 收敛，见上表 |
+| `./g2o_slam2d slam3d` | 3D 位姿图（读 g2o） | 收敛，见上表 |
+
+## 可视化
+
+```bash
+cd factor_graph_optimize/build
+./g2o_slam2d slam2d > ../log/optimize_2d.log
+./g2o_slam2d slam3d > ../log/optimize_3d.log
+cd ../visual && python3 trajectory_plot.py
 ```
-1. 有问题可以在issues上提
-2. 如果有自己修改的话建议,也可以放在issues上开放出来
+
+产出 `preview.png`（顶部预览）、`trajectory_2d.png`、`trajectory_3d.png`、`error_curves.png`。
+
+## 架构
+
+`src/core` 分为五层 + 一个扩展模块，依赖方向严格单向：
+
 ```
+types   -> variable / factor -> graph -> linear -> solver -> optimizer
+                                 \-> marginalization (依赖 graph 与 linear, 由 optimizer 可选调用)
+```
+
+| 模块 | 职责 |
+| :--- | :--- |
+| `core/types` | 公共类型、维度与索引、配置项 |
+| `core/variable` | 变量抽象与更新语义（`Plus` / `Minus` / `Clone`） |
+| `core/factor` | 残差模型、变量依赖、信息矩阵 / 鲁棒核 |
+| `core/factor/jacobian` | 雅可比计算策略：数值微分 / 解析微分 / 自动微分预留 |
+| `core/graph` | 因子图领域模型（增删变量与因子、结构指纹） |
+| `core/linear` | `VariableIndex` + `HessianStructure` + `LinearSystemAssembler` |
+| `core/solver` | 线性求解器抽象（稀疏 / 稠密 Cholesky，符号分析缓存） |
+| `core/optimizer` | `Optimizer` 编排 + 算法策略（GN / LM）+ 收敛判断 + 状态更新 |
+| `core/marginalization` | Schur 补边缘化 + 线性先验因子 |
+
+一次优化的数据流：
+
+```
+因子图 -> 建立变量索引 -> 因子线性化与雅可比计算 -> 装配稀疏 H、b
+       -> 线性求解器求 dx -> 状态更新器更新变量 -> 收敛判断 -> 算法策略决定下一轮
+```
+
+分层带来的几条硬约束：
+
+- `factor` 不知道优化算法，也不知道求解器
+- `linear` 不知道具体求解器，`solver` 不知道因子图
+- `optimizer` 只做编排，算法细节在 `OptimizationAlgorithm` 里
+- `graph` 只是领域模型，不承担线性化与求解
+
+## 修复记录
+
+| # | 问题 | 现象 / 根因 |
+| :--- | :--- | :--- |
+| 1 | 装配 `b` 时用了未加权的 `Error()`，而 `J` 已乘 `sqrt_info` | H 与 b 来自不同目标函数，迭代方向错 |
+| 2 | 收敛判据把“误差上升”当成 `Converged` | 3D 第 4 轮误差 70368 → 74660 就被判收敛，就是“加 sqrt_info 后变慢/不对”的根因 |
+| 3 | 3D 旋转残差误用绝对位姿 `v_a` | `v_b` 的旋转完全不受约束 |
+| 4 | `Pose3D::TransformFrom` 算成了 `pose⁻¹∘self` | 相对位姿方向反了 |
+| 5 | g2o `VERTEX_SE3:QUAT` 少读四元数 `w` 分量 | 3D 初值旋转错误 |
+| 6 | 因子 `Dim()==2` 却返回 3x2 雅可比 | 断言开启时直接 abort |
+| 7 | `killian.g2o` 信息矩阵分量顺序非标准 | 按 g2o 标准顺序读出来特征值 −61.8，`llt()` 静默给出垃圾 `sqrt_info` |
+| 8 | 2D 用例优化前后都写进 `optimized.txt` | `original.txt` 从未更新 |
+
+性能上：解析雅可比策略把单轮线性化从 93 ms 降到 15 ms，
+求解器缓存符号分析后每轮只做数值分解，整体单轮 300 ms → 200 ms。
+
+## TODO
+
+- 自动微分策略（需要把变量与残差模板化，目前回退到数值微分）
+- IMU 预积分因子
+- 增量重装配（目前每轮全量装配，只在图结构变化时重建索引与稀疏结构）
+
+## 最后
+
+1. 有问题可以在 issues 上提
+2. 如果有自己的修改，也建议放到 issues 上开放出来

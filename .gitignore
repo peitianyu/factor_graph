@@ -1,0 +1,9 @@
+# build
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+
+# python
+__pycache__/
+*.pyc
