@@ -35,15 +35,21 @@ def load_poses(file_name):
 
 
 def load_error_curve(file_name):
-    """从优化日志里抽 (迭代序号, 误差)。"""
+    """从优化日志里抽 (迭代序号, 误差)，第 0 轮之前的初始误差记作 -1。"""
     iterations, errors = [], []
     pattern = re.compile(r"Iteration (\d+): error ([0-9.eE+-]+)")
+    initial = re.compile(r"Initial error: ([0-9.eE+-]+)")
     with open(file_name, "r") as f:
         for line in f:
             match = pattern.search(line)
             if match:
                 iterations.append(int(match.group(1)))
                 errors.append(float(match.group(2)))
+                continue
+            match = initial.search(line)
+            if match and not errors:
+                iterations.append(-1)
+                errors.append(float(match.group(1)))
     return iterations, errors
 
 
@@ -131,8 +137,7 @@ def plot_errors():
         iterations, errors = load_error_curve(os.path.join(LOG_DIR, log_file))
         if not errors:
             continue
-        ax.semilogy(iterations, errors, color=color, label=name)
-        ax.semilogy([iterations[-1]], [errors[-1]], "o", color=color, ms=6)
+        ax.semilogy(iterations, errors, "-o", color=color, ms=4, label=name)
         ax.annotate("%s: %.3g" % (name, errors[-1]), (iterations[-1], errors[-1]),
                     textcoords="offset points", xytext=(6, 6), fontsize=8, color=color)
     ax.set_title("convergence (weighted residual, GaussNewton + backtracking)")
