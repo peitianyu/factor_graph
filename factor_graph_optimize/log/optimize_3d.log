@@ -1,10 +1,10 @@
-Optimize:45: Started optimization with 9048 factors and 5000 variables, algorithm GaussNewton, solver SparseCholesky.
-PrepareIndexAndHessian:135: Rebuilt variable index: 4999 free variables, total dim 29994.
-Optimize:65: Initial error: 977837.523396
-Optimize:108: Iteration 0: error 186124.215125 (step scale 1.000000)
-Optimize:108: Iteration 1: error 17722.775880 (step scale 1.000000)
-Optimize:108: Iteration 2: error 12186.807411 (step scale 1.000000)
-Optimize:108: Iteration 3: error 12116.571312 (step scale 1.000000)
-Optimize:108: Iteration 4: error 12116.508813 (step scale 1.000000)
+Optimize:46: Started optimization with 9048 factors and 5000 variables, algorithm GaussNewton, solver BlockSparseCholesky.
+PrepareIndexAndHessian:136: Rebuilt variable index: 4999 free variables, total dim 29994.
+Optimize:66: Initial error: 977837.523396
+Optimize:109: Iteration 0: error 186124.215126 (step scale 1.000000)
+Optimize:109: Iteration 1: error 17722.775880 (step scale 1.000000)
+Optimize:109: Iteration 2: error 12186.807411 (step scale 1.000000)
+Optimize:109: Iteration 3: error 12116.571312 (step scale 1.000000)
+Optimize:109: Iteration 4: error 12116.508813 (step scale 1.000000)
 Check:36: Converged.
 ------------------------------------
