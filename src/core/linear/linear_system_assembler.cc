@@ -2,8 +2,8 @@
 
 #include <vector>
 
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 
 void LinearSystemAssembler::Assemble(const FactorGraph &graph, const VariableIndex &index,
                                      HessianStructure *hessian) const

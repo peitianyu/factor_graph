@@ -1,6 +1,6 @@
 #include "core/factor/linear_prior_factor.h"
 
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 LinearPriorFactor::LinearPriorFactor(const std::vector<Variable *> &variables,
                                      const core::Matrix &sqrt_info,

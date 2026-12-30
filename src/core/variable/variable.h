@@ -7,7 +7,7 @@
 #include <iostream>
 
 #include "core/types/jet_state.h"
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 // 变量抽象：只表达“变量是什么”“变量如何被增量更新”（流形上的 Plus）
 // 以及切空间上的差（Minus）与状态拷贝（Clone，供边缘化等需要参考点的场景使用）。

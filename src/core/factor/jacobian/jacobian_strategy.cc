@@ -1,7 +1,7 @@
 #include "core/factor/jacobian/jacobian_strategy.h"
 
 #include "core/factor/factor.h"
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 core::JacobianMatrix JacobianStrategy::ComputeWrt(const Factor &factor, Variable *var) const
 {

@@ -9,8 +9,8 @@
 #include "core/linear/hessian_structure.h"
 #include "core/linear/linear_system_assembler.h"
 #include "core/linear/variable_index.h"
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 
 SchurComplementMarginalizer::SchurComplementMarginalizer(
     std::vector<Variable *> variables_to_marginalize)

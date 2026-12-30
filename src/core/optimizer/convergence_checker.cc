@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include "core/logging.h"
+#include "core/base/logging.h"
 
 ConvergenceChecker::ConvergenceChecker(const core::OptimizationOption &option)
     : m_option(option)

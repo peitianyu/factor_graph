@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <numeric>
 
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 void HessianStructure::Reset(int total_dim)
 {

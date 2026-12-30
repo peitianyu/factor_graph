@@ -116,12 +116,13 @@ cd ../visual && python3 trajectory_plot.py
 `src/core` 分为五层 + 一个扩展模块，依赖方向严格单向：
 
 ```
-types   -> variable / factor -> graph -> linear -> solver -> optimizer
-                                 \-> marginalization (依赖 graph 与 linear, 由 optimizer 可选调用)
+base    -> types -> variable / factor -> graph -> linear -> solver -> optimizer
+                                    \-> marginalization (依赖 graph 与 linear, 由 optimizer 可选调用)
 ```
 
 | 模块 | 职责 |
 | :--- | :--- |
+| `core/base` | 横切基础设施：日志（`LogLevel` + 可替换 sink）与断言，不依赖任何模块 |
 | `core/types` | 公共类型、维度与索引、配置项 |
 | `core/variable` | 变量抽象与更新语义（`Plus` / `Minus` / `Clone` / Jet 状态） |
 | `core/factor` | 残差模型、变量依赖、信息矩阵 / 鲁棒核 |

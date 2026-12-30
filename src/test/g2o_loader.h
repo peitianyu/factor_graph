@@ -11,8 +11,8 @@
 #include <Eigen/Geometry>
 
 #include "core/graph/factor_graph.h"
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 #include "bivariate_factor.h"
 #include "variable_type.h"
 

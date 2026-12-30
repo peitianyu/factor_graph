@@ -2,8 +2,8 @@
 
 #include <Eigen/Dense>
 
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 
 bool DenseCholeskySolver::Solve(const core::SparseMatrix &H, const core::ErrorVector &b,
                                 core::ErrorVector *dx)

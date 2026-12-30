@@ -1,7 +1,7 @@
 #include "core/optimizer/levenberg_marquardt_algorithm.h"
 
 #include "core/linear/hessian_structure.h"
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 LevenbergMarquardtAlgorithm::LevenbergMarquardtAlgorithm(double initial_lambda,
                                                          double lambda_increase,

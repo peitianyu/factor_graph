@@ -11,8 +11,8 @@
 #include "core/solver/block_sparse_cholesky_solver.h"
 #include "core/solver/linear_solver.h"
 #include "core/solver/sparse_cholesky_solver.h"
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 
 Optimizer::Optimizer(const core::OptimizationOption &option)
     : m_option(option),

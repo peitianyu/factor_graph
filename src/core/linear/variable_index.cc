@@ -1,6 +1,6 @@
 #include "core/linear/variable_index.h"
 
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 void VariableIndex::Build(const FactorGraph &graph)
 {

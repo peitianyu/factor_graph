@@ -1,7 +1,7 @@
 #include "core/factor/jacobian/analytic_jacobian.h"
 
 #include "core/factor/factor.h"
-#include "core/assert.h"
+#include "core/base/assert.h"
 
 AnalyticJacobian::AnalyticJacobian(Callback callback)
     : m_callback(std::move(callback))

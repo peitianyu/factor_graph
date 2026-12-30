@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-#include "core/logging.h"
-#include "core/assert.h"
+#include "core/base/logging.h"
+#include "core/base/assert.h"
 
 namespace
 {
