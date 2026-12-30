@@ -160,6 +160,7 @@ base    -> types -> variable / factor -> graph -> linear -> solver -> optimizer
 | 7 | `killian.g2o` 信息矩阵分量顺序非标准 | 按 g2o 标准顺序读出来特征值 −61.8，`llt()` 静默给出垃圾 `sqrt_info` |
 | 8 | 2D 用例优化前后都写进 `optimized.txt` | `original.txt` 从未更新 |
 | 9 | 装配时块被写到 H 的上三角，而 `SimplicialLDLT<Lower>` 只读下三角 | killian 的 3995 条边全是 `a > b`，35919 个非对角元素全被丢弃，H 退化成对角矩阵（1492 轮迭代、误差 24263）；修复后 4 轮、误差 5172。torus3d 也有 72 条边受影响 |
+| 10 | `H_prior` 半正定时 `LLT` 失败被当成边缘化失败 | 局部子图没有绝对锚定时 Schur 补是秩亏的（保留链整体还缺一个刚体自由度，2D 是 3 个零特征值），`./g2o_slam2d marginalization` 报 `H_prior is not positive definite`；改成 `LLT` 失败后回退特征分解，零特征方向留全零行，等价的“该方向不加约束” |
 
 性能上：解析雅可比策略把单轮线性化从 93 ms 降到 15 ms，
 求解器缓存符号分析后每轮只做数值分解，整体单轮 300 ms → 200 ms。

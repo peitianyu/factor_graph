@@ -122,15 +122,10 @@ bool SchurComplementMarginalizer::Marginalize(FactorGraph *graph)
     Factor *prior = nullptr;
     if (dim_r > 0)
     {
-        const Eigen::LLT<core::Matrix> llt(H_prior);
-        if (llt.info() != Eigen::Success)
-        {
-            GRAPH_LOG("Marginalization failed: H_prior is not positive definite.");
+        core::Matrix sqrt_info;
+        core::ErrorVector bias;
+        if (!FactorizePrior(H_prior, b_prior, &sqrt_info, &bias))
             return false;
-        }
-        const core::Matrix sqrt_info = llt.matrixU();
-        const core::ErrorVector bias =
-            sqrt_info.transpose().triangularView<Eigen::Lower>().solve(-b_prior);
         prior = new LinearPriorFactor(retained_vars, sqrt_info, bias);
     }
 
@@ -146,5 +141,59 @@ bool SchurComplementMarginalizer::Marginalize(FactorGraph *graph)
     m_variables_to_marginalize.clear();
     GRAPH_LOG("Marginalized %i variables into a prior over %i variables.", (int)marginalized_vars.size(),
               (int)retained_vars.size());
+    return true;
+}
+
+bool SchurComplementMarginalizer::FactorizePrior(const core::Matrix &H_prior,
+                                                 const core::ErrorVector &b_prior,
+                                                 core::Matrix *sqrt_info,
+                                                 core::ErrorVector *bias)
+{
+    // 正定是最常见的情况，LLT 最省事也最稳。
+    const Eigen::LLT<core::Matrix> llt(H_prior);
+    if (llt.info() == Eigen::Success)
+    {
+        *sqrt_info = llt.matrixU();
+        *bias = sqrt_info->transpose().triangularView<Eigen::Lower>().solve(-b_prior);
+        return true;
+    }
+
+    // 半正定：保留变量链整体还差一个刚体自由度（局部子图里没有绝对锚定），
+    // Schur 补里该方向的信息恒为 0，H_prior 秩亏但并非错。按特征分解因子化，
+    // 零特征值的方向保留全零行，等价于该方向不加约束。
+    const Eigen::SelfAdjointEigenSolver<core::Matrix> eigen(H_prior);
+    if (eigen.info() != Eigen::Success)
+    {
+        GRAPH_LOG("Marginalization failed: H_prior is not symmetric.");
+        return false;
+    }
+
+    const core::ErrorVector &values = eigen.eigenvalues();
+    const core::Matrix &vectors = eigen.eigenvectors(); // H_prior = vectors * diag(values) * vectors^T
+    const double scale = values.maxCoeff();
+    const double tolerance = 1e-9 * std::abs(scale);
+    if (scale <= 0.0 || tolerance <= 0.0)
+    {
+        GRAPH_LOG("Marginalization failed: H_prior is zero.");
+        return false;
+    }
+
+    core::ErrorVector sqrt_values = core::ErrorVector::Zero(values.size());
+    core::ErrorVector inv_sqrt_values = core::ErrorVector::Zero(values.size());
+    for (int i = 0; i < values.size(); ++i)
+    {
+        if (values(i) <= tolerance)
+            continue; // 零空间方向：sqrt_info 留零行，bias 也不给值
+        sqrt_values(i) = std::sqrt(values(i));
+        inv_sqrt_values(i) = 1.0 / sqrt_values(i);
+    }
+
+    // sqrt_info = diag(sqrt(lambda)) * vectors^T
+    *sqrt_info = sqrt_values.asDiagonal() * vectors.transpose();
+    // bias = inv_sqrt(diag(lambda)) * vectors^T * (-b_prior)
+    // 注意 sqrt_info = sqrt(diag(lambda)) * vectors^T，它的转置里 lambda 直接在左边，
+    // 所以这里解出来的 bias 不能再左乘 vectors。
+    const core::ErrorVector coefficients = vectors.transpose() * (-b_prior);
+    *bias = inv_sqrt_values.asDiagonal() * coefficients;
     return true;
 }
