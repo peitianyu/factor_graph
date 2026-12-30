@@ -9,7 +9,7 @@
 #include"bivariate_factor.h"
 #include"variable_type.h"
 #include"core/optimizer/optimizer.h"
-#include "core/logging.h"
+#include "core/base/logging.h"
 #include"g2o_loader.h"
 
 class TestSlamG2o
