@@ -9,7 +9,7 @@
 #include <Eigen/Sparse>
 
 #include "core/types/common.h"
-#include "core/utils.h"
+#include "core/assert.h"
 
 // 块稀疏 Cholesky（left-looking），块大小固定为 B。
 // 因子图里每个变量就是一个 B 维块，按块消元可以把索引开销摊薄到 1/B，

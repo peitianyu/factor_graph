@@ -1,7 +1,7 @@
 #include "core/factor/jacobian/numerical_jacobian.h"
 
 #include "core/factor/factor.h"
-#include "core/utils.h"
+#include "core/assert.h"
 
 core::JacobianMatrix NumericalJacobian::Compute(const Factor &factor, int idx) const
 {

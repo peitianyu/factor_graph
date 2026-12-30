@@ -1,6 +1,6 @@
 #include "core/optimizer/state_updater.h"
 
-#include "core/utils.h"
+#include "core/assert.h"
 
 void StateUpdater::Apply(const VariableIndex &index, const core::ErrorVector &dx) const
 {

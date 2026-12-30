@@ -4,7 +4,7 @@
 
 #include "core/factor/autodiff_factor.h"
 #include "core/factor/factor.h"
-#include "core/utils.h"
+#include "core/assert.h"
 
 core::JacobianMatrix AutoDiffJacobian::Compute(const Factor &factor, int idx) const
 {

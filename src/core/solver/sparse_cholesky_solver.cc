@@ -2,7 +2,8 @@
 
 #include <cstring>
 
-#include "core/utils.h"
+#include "core/logging.h"
+#include "core/assert.h"
 
 namespace
 {

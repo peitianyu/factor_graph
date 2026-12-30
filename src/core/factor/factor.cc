@@ -3,7 +3,7 @@
 #include "core/factor/jacobian/jacobian_strategy.h"
 #include "core/factor/robust_kernel.h"
 #include "core/factor/jacobian/numerical_jacobian.h"
-#include "core/utils.h"
+#include "core/assert.h"
 
 Factor::Factor()
     : m_jacobian_strategy(new NumericalJacobian())

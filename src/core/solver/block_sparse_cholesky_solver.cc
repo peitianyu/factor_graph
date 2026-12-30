@@ -1,7 +1,7 @@
 #include "core/solver/block_sparse_cholesky_solver.h"
 
 #include "core/solver/pattern_signature.h"
-#include "core/utils.h"
+#include "core/assert.h"
 
 void BlockSparseCholeskySolver::SetBlockSizes(const std::vector<int> &block_sizes)
 {

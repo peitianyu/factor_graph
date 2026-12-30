@@ -4,7 +4,7 @@
 #include"core/factor/factor.h"
 #include"core/factor/autodiff_factor.h"
 #include"core/factor/jacobian/analytic_jacobian.h"
-#include"core/utils.h"
+#include "core/assert.h"
 #include"so3_utils.h"
 #include"variable_type.h"
 #include<Eigen/Core>
